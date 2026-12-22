@@ -24,7 +24,7 @@ The bots cannot die, but they get no other help: they walk, jump, solve and figh
 
 | Suite | Result |
 |---|---|
-| Unit tests | 80 of 80 passed |
+| Unit tests | 82 of 82 passed |
 | Chromium 1243, desktop | 16 of 16 passed |
 | Chromium 1243, phone and tablet emulation | 12 of 12 passed |
 | Firefox, Safari (WebKit), iPhone (WebKit) | **Not run.** The browsers could not be downloaded on the build machine. The `Test` workflow on GitHub runs them |
