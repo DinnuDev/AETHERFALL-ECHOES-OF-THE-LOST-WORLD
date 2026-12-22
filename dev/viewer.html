@@ -1,0 +1,16 @@
+<!doctype html><body style="margin:0;background:#223"><canvas id=c></canvas><script type=module>
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+const q=new URLSearchParams(location.search);
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(innerWidth,innerHeight);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color(0x56666f);const p=new THREE.PMREMGenerator(r);s.environment=p.fromScene(new RoomEnvironment(),.04).texture;s.environmentIntensity=.7;
+const d=new THREE.DirectionalLight(0xfff0dd,2.5);d.position.set(3,6,5);s.add(d);
+const cam=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.1,200);
+const L=new GLTFLoader();const items=JSON.parse(q.get('m'));let W=0;
+for(const [name,x,z,yaw,clip,t,ex] of items){const g=await L.loadAsync('/models/'+name+'.glb');g.scene.position.set(x,0,z);g.scene.rotation.y=yaw;s.add(g.scene);
+ g.scene.traverse(o=>o.frustumCulled=false);
+ if(clip){const m=new THREE.AnimationMixer(g.scene);m.clipAction(g.animations.find(a=>a.name==clip)).play();m.setTime(t)}
+ const bl=g.scene.getObjectByName('blade');if(bl)bl.scale.setScalar(ex??.2)}
+const e=JSON.parse(q.get('cam'));cam.position.set(...e.slice(0,3));cam.lookAt(...e.slice(3));r.render(s,cam);document.title='ok';
+</script>
