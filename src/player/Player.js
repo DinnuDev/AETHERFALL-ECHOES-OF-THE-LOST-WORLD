@@ -1,4 +1,5 @@
 import { clamp, damp, dampAngle } from '../utils/math.js';
+import { stats } from './Skills.js';
 
 export const TUNE = {
   walk: 3.0, run: 7.4, sprint: 11.2,
@@ -6,10 +7,10 @@ export const TUNE = {
   gravity: 26, fallGravity: 35, maxFall: 32,
   jump: 10.6, doubleJump: 9.8, jumpCut: 0.5,
   coyote: 0.12, buffer: 0.14,
-  dashSpeed: 25, dashTime: 0.19, dashCooldown: 0.75, dashCost: 10,
+  dashSpeed: 25, dashTime: 0.19,
   dodgeSpeed: 12.5, dodgeTime: 0.42, dodgeInvuln: 0.32, dodgeCooldown: 0.35,
-  boltCost: 12, boltSpeed: 42, boltDamage: 14, boltCooldown: 0.28,
-  energyRegen: 15, interactRange: 2.7,
+  boltSpeed: 42, boltDamage: 14, boltCooldown: 0.28,
+  interactRange: 2.7,
 };
 
 /** Three-hit blade combo. Times are in seconds from the start of each swing. */
@@ -26,7 +27,7 @@ export const emptyIntent = () => ({
 
 /** Kael's simulation: input intent in, position and state out. Knows nothing about rendering. */
 export class Player {
-  constructor(spawn, upgrades = {}) {
+  constructor(spawn, upgrades = {}, skills = {}) {
     Object.assign(this, {
       x: spawn.x, y: spawn.y, z: spawn.z, yaw: spawn.yaw ?? Math.PI,
       vx: 0, vy: 0, vz: 0, r: 0.42, h: 1.85,
@@ -36,17 +37,13 @@ export class Player {
       dashCd: 0, dodgeCd: 0, boltCd: 0, invuln: 0, sprinting: false,
       airDash: true, shootT: 0, aiming: false, hurtT: 0, interactT: 0, updraft: false, god: false,
     });
-    this.applyUpgrades(upgrades);
+    this.applyUpgrades(upgrades, skills); this.wind = this.winds;
     this.hp = this.maxHp; this.energy = this.maxEnergy;
     this.safe = { x: this.x, y: this.y, z: this.z };
     this.safeT = 0;
   }
 
-  applyUpgrades(u) {
-    this.maxHp = 100 + (u.vital ? 30 : 0);
-    this.maxEnergy = 100 + (u.capacitor ? 30 : 0);
-    this.power = u.resonance ? 1.25 : 1;
-  }
+  applyUpgrades(relics, skills) { Object.assign(this, stats(relics, skills)); }
 
   get speed() { return Math.hypot(this.vx, this.vz); }
   get attacking() { return this.state === 'attack'; }
@@ -65,7 +62,7 @@ export class Player {
     for (const k of ['dashCd', 'dodgeCd', 'boltCd', 'invuln', 'jumpBuf', 'attackBuf', 'shootT', 'hurtT', 'comboT', 'interactT']) {
       if (this[k] > 0) this[k] = Math.max(0, this[k] - dt);
     }
-    this.energy = Math.min(this.maxEnergy, this.energy + T.energyRegen * dt);
+    this.energy = Math.min(this.maxEnergy, this.energy + this.regen * dt);
     if (this.dead || this.state === 'victory') {
       this.vx = damp(this.vx, 0, 8, dt); this.vz = damp(this.vz, 0, 8, dt);
       this.vy = Math.max(this.vy - T.fallGravity * dt, -T.maxFall);
@@ -73,6 +70,7 @@ export class Player {
       return;
     }
 
+    if (this.hearth && this.hp < this.maxHp * 0.4) this.heal(3 * dt);
     if (intent.jump) this.jumpBuf = T.buffer;
     if (intent.attack) this.attackBuf = 0.22;
     this.aiming = !!intent.aiming;
@@ -89,10 +87,10 @@ export class Player {
     const free = this.state === 'move' || (this.state === 'attack' && this.t > swing.off);
 
     // Evade: dash travels far and works in the air; dodge is a grounded roll with longer protection.
-    if (intent.dash && this.dashCd <= 0 && this.energy >= T.dashCost && this.state !== 'dash' && (this.grounded || this.airDash)) {
+    if (intent.dash && this.dashCd <= 0 && this.energy >= this.dashCost && this.state !== 'dash' && (this.grounded || this.airDash)) {
       const yaw = push > 0.15 ? Math.atan2(mx, mz) : this.yaw;
       this.set('dash'); this.yaw = yaw; this.evadeYaw = yaw;
-      this.dashCd = T.dashCooldown; this.energy -= T.dashCost; this.invuln = Math.max(this.invuln, 0.24);
+      this.dashCd = this.dashEvery; this.energy -= this.dashCost; this.invuln = Math.max(this.invuln, 0.24);
       if (!this.grounded) this.airDash = false;
       this.vy = 0; this.sprinting = true;
       emit('dash', { x: this.x, y: this.y, z: this.z, yaw });
@@ -130,7 +128,7 @@ export class Player {
 
     if ((intent.fire || (this.aiming && intent.attack)) && this.boltCd <= 0 && this.state !== 'hurt' && this.state !== 'dash') {
       this.attackBuf = 0;
-      if (this.energy >= T.boltCost) this.fire(intent, world);
+      if (this.energy >= this.boltCost) this.fire(intent, world);
       else { this.boltCd = 0.3; emit('noEnergy'); }
     }
 
@@ -205,11 +203,11 @@ export class Player {
         d = { x: (foe.x - o.x) / l, y: (foe.y - o.y) / l, z: (foe.z - o.z) / l };
       } else d = { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) };
     }
-    this.energy -= T.boltCost; this.boltCd = T.boltCooldown; this.shootT = 0.3;
+    this.energy -= this.boltCost; this.boltCd = T.boltCooldown; this.shootT = 0.3;
     this.yaw = Math.atan2(d.x, d.z);
     world.combat.spawn({
       team: 'player', kind: 'bolt', x: o.x + d.x * 0.7, y: o.y + d.y * 0.7, z: o.z + d.z * 0.7,
-      vx: d.x * T.boltSpeed, vy: d.y * T.boltSpeed, vz: d.z * T.boltSpeed, dmg: T.boltDamage * this.power, r: 0.25, life: 1.1,
+      vx: d.x * T.boltSpeed, vy: d.y * T.boltSpeed, vz: d.z * T.boltSpeed, dmg: T.boltDamage * this.boltPower, r: 0.25, life: 1.1,
     });
     world.emit('shoot', { ...o, yaw: this.yaw });
   }
@@ -217,14 +215,20 @@ export class Player {
   /** Returns true when damage lands. `src` supplies the knock-back direction. */
   damage(amount, src, world) {
     if (this.dead || this.state === 'victory' || this.invuln > 0) return false;
-    if (!this.god) this.hp = Math.max(0, this.hp - amount * (world.damageScale ?? 1));
-    this.invuln = 0.85; this.hurtT = 0.35;
+    if (!this.god) this.hp = Math.max(0, this.hp - amount * (world.damageScale ?? 1) * this.armor * (world.mercy ?? 1));
+    this.invuln = 1.1; this.hurtT = 0.35;
     const dx = src ? this.x - src.x : 0, dz = src ? this.z - src.z : 0, l = Math.hypot(dx, dz) || 1;
-    if (this.hp <= 0) { this.set('dead'); world.emit('playerDeath', { x: this.x, y: this.y, z: this.z }); return true; }
+    if (this.hp <= 0 && !this.rally(world)) { this.set('dead'); world.emit('playerDeath', { x: this.x, y: this.y, z: this.z }); return true; }
     this.set('hurt');
     if (src) { this.vx = (dx / l) * 7; this.vz = (dz / l) * 7; if (this.grounded) this.vy = 3.2; }
     world.emit('playerHurt', { x: this.x, y: this.y, z: this.z, amount });
     return true;
+  }
+
+  /** Second wind: one fatal blow survived per checkpoint. */
+  rally(world) {
+    if (!(this.wind > 0)) return false;
+    this.wind--; this.hp = this.maxHp * 0.4; this.invuln = 2; world.emit('secondWind', { x: this.x, y: this.y, z: this.z }); return true;
   }
 
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
