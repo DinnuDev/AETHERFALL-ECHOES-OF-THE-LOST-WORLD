@@ -23,8 +23,8 @@ export class Game {
   constructor(canvas, ui) {
     this.canvas = canvas; this.ui = ui; this.settings = defaultSettings(); this.progress = null; this.save = new SaveManager(); this.audio = new AudioManager(); this.cam = new ThirdPersonCamera(); this.cine = new Cinematics(); this.freeze = 0; this.menuT = 0;
     this.renderer = new Renderer(canvas); this.stage = new WorldManager(this.renderer); this.input = new PlayerController(canvas, this.settings); this.state = new GameState((to, from) => this.changed(to, from));
-    this.hud = new HUD(ui); this.touch = new TouchControls(ui, this.input, { pause: () => this.pause() }); this.menu = new MainMenu(ui, this.api());
-    this.display = new Display(); this.display.onChange = () => this.fit(); this.loading = h('div.loading', {}, h('svg', { viewBox: '0 0 120 120' }, h('path', { d: arc(50, 195, 345) }), h('path', { d: arc(50, 15, 165) })), (this.loadText = h('p', { role: 'status' }, 'Waking the world'))); ui.append(this.loading);
+    this.display = new Display(); this.display.onChange = () => this.fit(); this.hud = new HUD(ui); this.touch = new TouchControls(ui, this.input, { pause: () => this.pause(), at: (e) => this.display.at(e) }); this.menu = new MainMenu(ui, this.api());
+    this.loading = h('div.loading', {}, h('svg', { viewBox: '0 0 120 120' }, h('path', { d: arc(50, 195, 345) }), h('path', { d: arc(50, 15, 165) })), (this.loadText = h('p', { role: 'status' }, 'Waking the world'))); ui.append(this.loading);
     this.loop = new GameLoop({ step: (dt, first) => this.step(dt, first), frame: (dt, a, real) => this.frame(dt, a, real) });
     this.stage.onThunder = () => this.audio.ctx && this.audio.thunder(0.3, Math.random() * 1.4 - 0.7);
     this.renderer.onLost = () => { this.pause(); this.hud.toast('The graphics driver reset. Restoring…', 6); }; this.renderer.onRestored = () => this.reload();
@@ -33,25 +33,31 @@ export class Game {
 
   listen() {
     const wake = () => this.audio.unlock(); for (const t of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(t, wake, { passive: true });
-    let rt; const size = () => { clearTimeout(rt); rt = setTimeout(() => this.fit(), 60); }; window.addEventListener('resize', size); window.addEventListener('orientationchange', size); window.visualViewport?.addEventListener('resize', size);
+    let rt; const size = () => { clearTimeout(rt); rt = setTimeout(() => this.fit(), 60); }; window.addEventListener('resize', size); window.addEventListener('orientationchange', size); window.visualViewport?.addEventListener('resize', size); new ResizeObserver(() => this.fit()).observe(this.canvas); // whatever caused the change, the picture follows its frame
     document.addEventListener('visibilitychange', () => { this.audio.suspend(document.hidden); if (document.hidden) this.pause(); });
     window.addEventListener('keydown', (e) => { if (this.cine.locks && !e.repeat) { this.skip(); return; } if (e.code === 'Escape' || e.code === 'KeyP') { if (this.state.is('playing')) this.pause(); } });
     this.ui.addEventListener('pointerdown', () => this.cine.locks && this.skip()); this.canvas.addEventListener('pointerdown', () => this.cine.locks && this.skip());
     this.input.onUnlock = () => { if (!this.cine.locks) this.pause(); }; this.input.onPause = () => (this.state.is('playing') ? this.pause() : this.state.is('paused') && this.unpause());
     this.input.onPadButton = (i) => { if (this.menu.open) this.menu.pad(i); else if (this.cine.locks) this.skip(); }; this.input.onDevice = (d) => { document.body.dataset.device = d; this.touch.show(d === 'touch' && this.state.is('playing') && !this.cine.locks); this.hud.last.dev = null; };
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installPrompt = e; }); window.addEventListener('appinstalled', () => { this.installPrompt = null; });
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installPrompt = e; this.refreshTitle(); }); window.addEventListener('appinstalled', () => { this.installPrompt = null; this.refreshTitle(); });
     window.addEventListener('contextmenu', (e) => e.preventDefault()); document.addEventListener('gesturestart', (e) => e.preventDefault());
   }
 
   /** Match the canvas's real size: on phones the window size can be stale after a turn or in an installed app. */
-  fit() { this.renderer.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); }
+  fit() { const { clientWidth: w, clientHeight: h } = this.canvas; if (w === this.renderer.w && h === this.renderer.h) return; this.renderer.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); }
+
+  refreshTitle() { if (this.state.is('menu') && this.menu.kind === 'at-title') this.menu.title(this.menu.notice); }
+
+  /** A newer version is on the device. Move to it now if nothing would be interrupted, otherwise on the way back to the title. */
+  updateReady() { this.newer = true; this.takeUpdate(); }
+  takeUpdate() { if (!this.newer || !this.state.is('menu') || this.busy || (this.menu.open && this.menu.kind !== 'at-title')) return false; this.newer = false; this.cover('Updating to the latest version'); this.save.queue.finally(() => (this.reloadPage || (() => location.reload()))()); return true; }
 
   api() {
     const g = this; return {
       get progress() { return g.progress; }, get settings() { return g.settings; }, get save() { return g.save; }, get installPrompt() { return g.installPrompt; }, get display() { return g.display; }, device: () => g.input.device, sound: (k) => g.audio.ui(k),
       resume: () => { const r = g.progress.run; if (r) g.start(r.level, r); else g.start((LEVELS.find((l) => !g.progress.completed.includes(l.id)) || LEVELS[0]).id); }, newGame: async () => { g.progress = await g.save.startNew(g.progress); g.start('garden'); }, playLevel: (id) => g.start(id),
-      changeSetting: (k) => g.applySetting(k), restore: async () => { g.progress = (await g.save.restoreBackup(g.progress)) || g.progress; }, install: async () => { const p = g.installPrompt; g.installPrompt = null; await p?.prompt(); },
-      unpause: () => g.unpause(), saveNow: () => g.store(), toCheckpoint: () => { g.unpause(); g.stage.world.respawn(); g.facing(); }, respawn: () => { g.state.go('playing'); g.stage.world.respawn(); g.facing(); }, quit: (credits) => g.title(credits),
+      changeSetting: (k) => g.applySetting(k), restore: async () => { g.progress = (await g.save.restoreBackup(g.progress)) || g.progress; }, install: async () => { const p = g.installPrompt; if (!p) return false; g.installPrompt = null; await p.prompt(); return (await p.userChoice)?.outcome === 'accepted'; },
+      unpause: () => g.unpause(), saveNow: () => g.store(), toCheckpoint: () => { g.unpause(); g.stage.world.respawn(); g.facing(); }, respawn: () => { g.state.go('playing'); g.stage.world.respawn(); g.facing(); }, quit: (credits) => g.title(credits), atTitle: () => g.takeUpdate(),
     };
   }
 
@@ -64,7 +70,7 @@ export class Game {
   async backdrop() { const id = this.progress.run?.level || 'garden'; if (this.stage.world?.level.id !== id || this.stage.used) await this.stage.load(id, { upgrades: this.progress.upgrades }); this.stage.used = false; this.menuT = 0; const w = this.stage.world; w.player.yaw = w.spawnPoint().yaw + Math.PI + 0.25; this.stage.kael.yaw = null; this.audio.setTheme('menu'); this.audio.muffle(false); }
 
   async title(credits) {
-    this.cover('Returning'); this.audio.setTheme('menu'); await this.wait(420); if (!this.state.go('menu')) return; this.stage.used = true;
+    this.cover('Returning'); this.audio.setTheme('menu'); await this.wait(420); if (!this.state.go('menu')) return; this.stage.used = true; if (this.takeUpdate()) return;
     try { await this.backdrop(); } catch (e) { this.fail(e); return; } this.reveal(); credits === true ? this.menu.credits() : this.menu.title();
   }
 
