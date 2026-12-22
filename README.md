@@ -1,6 +1,6 @@
 # Aetherfall: Echoes of the Lost World
 
-A third-person 3D action-adventure that runs in the browser. Cross a falling world as Kael, wake its three energy cores, and face the guardians left to watch them.
+A third-person 3D action-adventure that runs in the browser. Cross a falling world as Kael, wake its six energy cores, and face the guardians left to watch them.
 
 **Play it: https://aetherfall-echoes.onrender.com**
 
@@ -10,9 +10,10 @@ A third-person 3D action-adventure that runs in the browser. Cross a falling wor
 |---|---|---|
 | ![](docs/media/garden.jpg) | ![](docs/media/machine.jpg) | ![](docs/media/throne.jpg) |
 
-- **Three levels**, each with its own puzzles, hazards, hidden upgrade and story echoes
-- **Three bosses**, each beaten by a different idea: turn Orrum's beam back on it, bait Karrion across a coolant vent, return Vael's echoes and break his guard
-- **Four enemy types**, a three-hit blade, bolts, dash, dodge and double jump
+- **Six levels**, each with its own puzzles, hazards, hidden relic and story echoes, and three marks to earn
+- **Six bosses**, each beaten by a different idea: turn Orrum's beam back on it, answer Neris's bells, bait Karrion across a coolant vent, break Iskarn's ice hearts, make Tharn miss, return Vael's echoes and break his guard. Ordinary blows always do some damage, and each defeat makes the next try a little kinder
+- **Upgrades**: fragments buy permanent ranks in nine skills, from the title, the pause menu or the end of a level. Enemies drop health
+- **Five enemy types**, a three-hit blade, bolts, dash, dodge and double jump
 - Keyboard and mouse, gamepad and touch; always landscape on phones and tablets; installable and playable offline
 - Every model, texture, note of music and sound effect is original and made by code in this repository
 
@@ -93,7 +94,7 @@ src/
   game/      Game (wiring), GameLoop (fixed step + interpolation), GameState (screen flow)
   player/    Player (rules), PlayerController (all input → one intent), PlayerAnimation (blending, trail)
   physics/   Analytic shapes and character collision; meshes are built from the same shapes
-  combat/    CombatSystem (projectiles, waves, warnings), Enemy, Boss, and the three bosses
+  combat/    CombatSystem (projectiles, waves, warnings), Enemy, Boss, and the six bosses
   world/     World (one level in play), LevelBuilder, levels/, Environment, WorldManager (load/unload)
   camera/    ThirdPersonCamera, Cinematics
   render/    Renderer (post-processing, adaptive resolution), Materials, Textures, Geo, LevelView, Actors, Effects
