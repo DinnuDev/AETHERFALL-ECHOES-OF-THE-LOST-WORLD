@@ -1,0 +1,52 @@
+import { h, clearEl, time } from './dom.js';
+import { settingsView } from './Settings.js';
+import { LEVELS } from '../world/LevelManager.js';
+
+/** Every full-screen menu: title, levels, settings, credits, pause, defeat and level end. */
+export class MainMenu {
+  constructor(root, api) { this.api = api; this.el = h('div.menu', { hidden: true }); root.append(this.el); this.stack = []; this.el.addEventListener('keydown', (e) => this.key(e)); this.el.addEventListener('focusin', () => api.sound('move')); }
+
+  show(view, kind) { clearEl(this.el); this.el.hidden = false; this.el.className = `menu ${kind}`; this.el.append(view); this.kind = kind; requestAnimationFrame(() => { this.el.classList.add('in'); (this.el.querySelector('[data-first]') || this.el.querySelector('button:not([disabled])'))?.focus({ preventScroll: true }); }); }
+  hide() { this.el.hidden = true; this.kind = null; clearEl(this.el); }
+  get open() { return !this.el.hidden; }
+
+  items() { return [...this.el.querySelectorAll('button:not([disabled]),input,select')]; }
+  move(d) { const l = this.items(), i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length]?.focus(); }
+  key(e) { const t = e.target.tagName; if (e.key === 'ArrowDown' && t !== 'SELECT') { e.preventDefault(); this.move(1); } else if (e.key === 'ArrowUp' && t !== 'SELECT') { e.preventDefault(); this.move(-1); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.back(); } }
+  back() { this.el.querySelector('[data-back]')?.click(); }
+  pad(i) { const a = document.activeElement; if (i === 12) this.move(-1); if (i === 13) this.move(1); if (i === 0) { if (a?.tagName === 'SELECT') { a.selectedIndex = (a.selectedIndex + 1) % a.options.length; a.dispatchEvent(new Event('change')); } else a?.click(); } if (i === 1) this.back(); if ((i === 14 || i === 15) && a?.type === 'range') { i === 15 ? a.stepUp() : a.stepDown(); a.dispatchEvent(new Event('input')); } }
+
+  btn(label, f, o = {}) { return h('button', { disabled: o.disabled, 'data-first': o.first, 'data-back': o.back, 'data-id': o.id, class: o.cls, onclick: () => { this.api.sound(o.back ? 'back' : 'ok'); f(); } }, h('span', {}, label), o.note && h('small', {}, o.note)); }
+
+  title(notice) {
+    const { progress: p } = this.api, has = !!(p && (p.run || p.completed.length)), at = p?.run ? LEVELS.find((l) => l.id === p.run.level).name : has ? LEVELS.find((l) => !p.completed.includes(l.id))?.name || 'All cores restored' : null;
+    this.show(h('div.title', {},
+      h('h1', {}, 'Aetherfall', h('span', {}, 'Echoes of the Lost World')),
+      h('nav', {}, this.btn('Continue', () => this.api.resume(), { id: 'continue', disabled: !has, first: has, note: at }), this.btn('New game', () => (has ? this.confirmNew() : this.api.newGame()), { id: 'new', first: !has }), this.btn('Level selection', () => this.levels(), { id: 'levels' }), this.btn('Settings', () => this.settings(() => this.title()), { id: 'settings' }), this.btn('Credits', () => this.credits(), { id: 'credits' })),
+      notice && h('p.notice', { role: 'status' }, notice)), 'at-title');
+  }
+
+  confirmNew() { this.show(h('div.sheet.small', {}, h('h2', {}, 'Start a new journey?'), h('p', {}, 'Your current journey is set aside, not deleted. You can bring it back from Settings.'), h('div.foot', {}, this.btn('Keep playing this one', () => this.title(), { back: true, first: true }), this.btn('Start new', () => this.api.newGame(), { id: 'confirm-new', cls: 'go' }))), 'over'); }
+
+  levels() {
+    const { progress: p } = this.api;
+    this.show(h('div.sheet.levels', {}, h('h2', {}, 'Level selection'), h('ol', {}, LEVELS.map((l, i) => { const open = p?.unlocked.includes(l.id), done = p?.completed.includes(l.id); return h('li', { class: `${l.id}${open ? '' : ' shut'}` }, h('button', { disabled: !open, 'data-id': `level-${l.id}`, 'data-first': i === 0, onclick: () => { this.api.sound('ok'); this.api.playLevel(l.id); } }, h('b', {}, l.numeral), h('span', {}, l.name, h('small', {}, open ? l.blurb : `Restore the core in ${LEVELS[i - 1].name} to open this`)), done && h('em', {}, `Core restored, ${p.best[l.id] || 0} fragments`))); })), h('div.foot', {}, this.btn('Back', () => this.title(), { back: true }))), 'over');
+  }
+
+  settings(done) { const a = this.api; this.show(settingsView(a.settings, { change: a.changeSetting, backup: a.save.backup, persistent: a.save.persistent, restore: async () => { await a.restore(); this.title('Your previous journey is back.'); }, installable: !!a.installPrompt, install: () => a.install(), display: a.display, done: () => { a.sound('back'); done(); } }), 'over'); }
+
+  credits() {
+    this.show(h('div.sheet', {}, h('h2', {}, 'Credits'), h('div.cols', {}, h('section', {}, h('h3', {}, 'Aetherfall'), h('p', {}, 'Story, world, characters, code, models, textures, score and sound were all made for this game. Every surface is computed and every note is synthesised as you play.'), h('p', {}, 'Direction by DinnuDev. Built with Claude.')), h('section', {}, h('h3', {}, 'With thanks to'), h('p', {}, 'three.js, for drawing it. MIT licence.'), h('p', {}, 'Forum by Denis Masharov and Jura by Daniel Johnson, for the lettering. SIL Open Font Licence.'), h('p', {}, 'Vite, Vitest and Playwright, for building and testing it.'))), h('div.foot', {}, this.btn('Back', () => this.title(), { back: true }))), 'over');
+  }
+
+  pause(info) {
+    this.show(h('div.sheet.small', {}, h('h2', {}, 'Paused'), h('p', {}, `${info.level}. ${info.objective}.`), h('nav', {}, this.btn('Resume', () => this.api.unpause(), { first: true, back: true, id: 'resume' }), this.btn('Save progress', async () => { const ok = await this.api.saveNow(); this.el.querySelector('[data-id=save] small').textContent = ok ? 'Saved at your last checkpoint' : 'This browser is not letting the game store data'; }, { id: 'save', note: 'Keeps your last checkpoint and everything collected' }), this.btn('Return to checkpoint', () => this.api.toCheckpoint(), { id: 'checkpoint' }), this.btn('Settings', () => this.settings(() => this.pause(info)), { id: 'settings' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' })), this.controls()), 'over paused');
+  }
+  controls() { const d = this.api.device(); const rows = { keys: [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump, twice for a second lift'], ['Shift', 'Dash, hold to sprint'], ['Q', 'Dodge'], ['Left click', 'Blade'], ['Right click', 'Bolt, hold to aim'], ['E', 'Interact']], pad: [['Left stick', 'Move'], ['Right stick', 'Look'], ['A', 'Jump'], ['RB', 'Dash, hold to sprint'], ['B', 'Dodge'], ['X', 'Blade'], ['RT', 'Bolt, hold LT to aim'], ['Y', 'Interact']], touch: [['Left thumb', 'Move'], ['Right side, swipe', 'Look'], ['Dash, held', 'Sprint']] }[d]; return h('dl', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
+
+  dead() { this.show(h('div.sheet.small', {}, h('h2', {}, 'The light went out'), h('p', {}, 'Your last checkpoint still remembers you.'), h('nav', {}, this.btn('Rise again', () => this.api.respawn(), { first: true, id: 'respawn' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' }))), 'over fallen'); }
+
+  complete(r) {
+    this.show(h('div.sheet.small.done', {}, h('h2', {}, r.last ? 'The land comes down gently' : `${r.name} is restored`), r.last && h('p', {}, 'Three cores burn, and the people inside them are lowering a world to the ground. Somewhere below, someone has left a lamp in the window. Kael goes to find out who.'), h('dl', {}, h('dt', {}, 'Fragments'), h('dd', {}, `${r.fragments}`), h('dt', {}, 'Echoes heard'), h('dd', {}, `${r.echoes[0]} of ${r.echoes[1]}`), h('dt', {}, 'Time'), h('dd', {}, time(r.time)), h('dt', {}, 'Times fallen'), h('dd', {}, `${r.deaths}`)), h('nav', {}, r.next && this.btn(`Go on to ${r.next.name}`, () => this.api.playLevel(r.next.id), { first: true, id: 'next' }), r.last && this.btn('Credits', () => { this.api.quit(true); }, { first: true, id: 'credits' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' }))), 'over');
+  }
+}
