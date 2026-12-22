@@ -77,7 +77,7 @@ export class Environment {
   /** Far silhouettes, different for each place. */
   distance(kit, q) {
     const rng = makeRng(77), far = new THREE.Group(); this.root.add(far); this.far = far;
-    const id = this.theme.planet ? (this.theme.grass ? 'garden' : 'throne') : 'machine', n = q.level > 0 ? 26 : 14;
+    const id = this.theme.family || (this.theme.planet ? (this.theme.grass ? 'garden' : 'throne') : 'machine'), n = q.level > 0 ? 26 : 14;
     const add = (geo, mat, list) => { const im = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach((l, i) => { o.position.set(l.x, l.y, l.z); o.rotation.set(l.rx || 0, l.ry || 0, l.rz || 0); o.scale.set(l.s, l.sy || l.s, l.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.computeBoundingSphere(); far.add(im); this.disposables.push(geo); return im; };
     const spots = (r0, r1, y0, y1, s0, s1, count = n) => Array.from({ length: count }, (_, i) => { const side = i % 2 ? 1 : -1, z = 60 - rng() * 420, x = side * (r0 + rng() * (r1 - r0)); return { x, z, y: y0 + rng() * (y1 - y0), s: s0 + rng() * (s1 - s0), ry: rng() * 6.28 }; });
     if (id === 'machine') {
@@ -100,7 +100,7 @@ export class Environment {
         const seg = tint(boxUV(new THREE.TorusGeometry(70, 5, 8, 14, 0.42), 0.06)), ring = new THREE.Group(); this.disposables.push(seg);
         for (let i = 0; i < 9; i++) { if (i === 4 || i === 7) continue; const s = new THREE.Mesh(seg, kit.throne); s.rotation.z = i * 0.69 + rng() * 0.12; s.position.set(rng() * 6 - 3, rng() * 6 - 3, rng() * 8 - 4); ring.add(s); }
         ring.position.set(0, 86, -300); ring.rotation.x = 0.2; far.add(ring); this.spinners.push([ring, 0.012]);
-        const shard = tint(boxUV(new THREE.OctahedronGeometry(1.6, 0), 0.2)); add(shard, kit.throne, spots(18, 90, -14, 60, 0.6, 3.2, 60).map((l) => ({ ...l, rx: rng() * 3, sy: l.s * 2.2 })));
+        } if (id !== 'garden') { const shard = tint(boxUV(new THREE.OctahedronGeometry(1.6, 0), 0.2)); add(shard, kit.throne, spots(18, 90, -14, 60, 0.6, 3.2, 60).map((l) => ({ ...l, rx: rng() * 3, sy: l.s * 2.2 })));
       }
     }
   }

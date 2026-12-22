@@ -16,13 +16,13 @@ const breathe = () => new Promise((r) => setTimeout(r));
 export class WorldManager {
   constructor(renderer) { this.renderer = renderer; this.world = null; }
 
-  async load(id, { snapshot, upgrades, damageScale, progress = () => {} } = {}) {
+  async load(id, { snapshot, upgrades, skills, bank, progress = () => {} } = {}) {
     progress(0.05);
     const level = await loadLevel(id), kinds = new Set(level.arenas.flatMap((a) => a.waves.flat().map((e) => e.type)));
     const models = Object.fromEntries(await Promise.all(['kael', level.boss.kind, ...kinds].map(async (n) => [n, await loadModel(n)])));
     progress(0.35); await breathe();
     this.unload(); const R = this.renderer, q = R.q, theme = THEMES[level.theme];
-    this.models = models; this.scene = new THREE.Scene(); this.world = new World(level, { snapshot, upgrades, damageScale });
+    this.models = models; this.scene = new THREE.Scene(); this.world = new World(level, { snapshot, upgrades, skills, bank });
     this.kit = new MaterialKit(theme, level.theme, q.tex); progress(0.55); await breathe();
     this.env = new Environment(this.scene, R.gl, theme, this.kit, q); progress(0.7); await breathe();
     this.view = new LevelView(this.world, this.kit, q); this.scene.add(this.view.root); progress(0.85); await breathe();
