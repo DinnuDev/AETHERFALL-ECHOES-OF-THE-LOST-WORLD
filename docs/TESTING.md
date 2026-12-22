@@ -14,8 +14,8 @@
 | Full screen and installed-app detection | `tests/unit/display.test.js` |
 | **All three levels played start to finish by a bot** using ordinary inputs | `tests/unit/playthrough.test.js` |
 | Touch controls, several fingers at once | `tests/e2e/touch.spec.js` |
-| Seven phone and tablet shapes, both ways up | `tests/e2e/devices.spec.js` |
-| Installing and playing every level offline | `tests/e2e/pwa.spec.js` |
+| Seven phone and tablet shapes, held either way, always landscape | `tests/e2e/devices.spec.js` |
+| Installing from the menu, updating itself, playing every level offline | `tests/e2e/pwa.spec.js` |
 | Graphics memory after repeated level loads | `tests/e2e/memory.spec.js` |
 
 The bots cannot die, but they get no other help: they walk, jump, solve and fight through the real rules, so a level that cannot be finished fails the suite. Browser tests also fail on any uncaught error, console error or missing file.
@@ -24,9 +24,9 @@ The bots cannot die, but they get no other help: they walk, jump, solve and figh
 
 | Suite | Result |
 |---|---|
-| Unit tests | 82 of 82 passed |
-| Chromium 1243, desktop | 16 of 16 passed |
-| Chromium 1243, phone and tablet emulation | 12 of 12 passed |
+| Unit tests | 84 of 84 passed |
+| Chromium 1243, desktop | 19 of 19 passed |
+| Chromium 1243, phone and tablet emulation | 14 of 14 passed |
 | Firefox, Safari (WebKit), iPhone (WebKit) | **Not run.** The browsers could not be downloaded on the build machine. The `Test` workflow on GitHub runs them |
 | Physical phones, tablets and gamepads | **Not run** |
 | Frame rate on real graphics hardware | **Not measured.** Tests used software rendering |

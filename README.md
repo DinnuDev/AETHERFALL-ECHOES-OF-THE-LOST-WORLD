@@ -13,7 +13,7 @@ A third-person 3D action-adventure that runs in the browser. Cross a falling wor
 - **Three levels**, each with its own puzzles, hazards, hidden upgrade and story echoes
 - **Three bosses**, each beaten by a different idea: turn Orrum's beam back on it, bait Karrion across a coolant vent, return Vael's echoes and break his guard
 - **Four enemy types**, a three-hit blade, bolts, dash, dodge and double jump
-- Keyboard and mouse, gamepad and touch; landscape or portrait; installable and playable offline
+- Keyboard and mouse, gamepad and touch; always landscape on phones and tablets; installable and playable offline
 - Every model, texture, note of music and sound effect is original and made by code in this repository
 
 ## Requirements
@@ -62,13 +62,15 @@ Progress is stored in IndexedDB on the player's device. Nothing is sent anywhere
 
 ## Installing and offline play
 
-Open the game over HTTPS and wait for "Ready to play offline". From then on it works with no connection. To install it:
+Open the game and wait for "Ready to play offline". From then on it works with no connection. To install it, choose **Install game** in the main menu. Where the browser allows it, that installs straight away; otherwise it shows the steps:
 
-- **Chrome or Edge**: the install icon in the address bar, or Settings inside the game
-- **Android**: Install in the game's Settings, or browser menu, then Install app
+- **Chrome or Edge on a computer**: the install icon in the address bar
+- **Android**: browser menu, then Install app
 - **iPhone or iPad**: Share, then Add to Home Screen
 
-Each build gets a version made from its contents. A new version downloads in the background, reuses unchanged files, and starts the next time the game is opened.
+**Updates install themselves**, on the website and in the installed app. The game looks for a new version when it opens, when it comes back to the screen, and every half hour. It downloads in the background and reuses unchanged files. On the title screen it switches over at once; during a level it waits until the player returns to the title. Saves are kept.
+
+**Always landscape.** The installed app and full screen ask the device for landscape. Where a device has no such request (iPhones, or a plain browser tab), the game turns its own picture a quarter when the screen is held upright. It never asks the player to rotate anything.
 
 On phones and tablets the game goes full screen when you start playing, wherever the browser allows it. Installed, it opens full screen on its own. There is also a Full screen switch in Settings.
 

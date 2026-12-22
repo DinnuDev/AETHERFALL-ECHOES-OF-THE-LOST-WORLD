@@ -10,8 +10,10 @@
   <link rel="manifest" href="./manifest.json"><link rel="icon" href="./icons/icon-192.png" type="image/png"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 </head>
 <body>
-  <canvas id="view" aria-label="Game view" tabindex="0"></canvas>
-  <div id="ui"></div>
+  <div id="frame">
+    <canvas id="view" aria-label="Game view" tabindex="0"></canvas>
+    <div id="ui"></div>
+  </div>
   <noscript>Aetherfall needs JavaScript and WebGL 2.</noscript>
   <script type="module" src="./src/main.js"></script>
 </body>

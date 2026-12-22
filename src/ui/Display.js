@@ -11,7 +11,14 @@ export class Display {
   /** iPhones and iPads install from the Share menu; there is no button a page can offer. iPads report themselves as Macs. */
   get apple() { return /iPhone|iPad|iPod/.test(this.nav.userAgent) || (/Mac/.test(this.nav.userAgent) && this.nav.maxTouchPoints > 1); }
 
-  async enter() { if (!this.possible || this.active || this.installed) return false; const e = this.doc.documentElement; try { await (e.requestFullscreen ? e.requestFullscreen({ navigationUI: 'hide' }) : e.webkitRequestFullscreen()); return true; } catch { return false; } }
+  /** Held upright on a touch screen: style.css shows the game turned a quarter, so it is landscape either way. */
+  get turned() { return !!this.win.matchMedia('(pointer: coarse) and (orientation: portrait)').matches; }
+  /** Where a pointer is inside the game's own frame, turned or not. */
+  at(e) { return this.turned ? { x: e.clientY, y: this.win.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
+  /** Ask the device itself to stay landscape. Android agrees in full screen and in the installed app; iPhones have no such request. */
+  async landscape() { try { await this.win.screen?.orientation?.lock?.('landscape'); return true; } catch { return false; } }
+
+  async enter() { if (this.installed) { this.landscape(); return false; } if (!this.possible || this.active) return false; const e = this.doc.documentElement; try { await (e.requestFullscreen ? e.requestFullscreen({ navigationUI: 'hide' }) : e.webkitRequestFullscreen()); this.landscape(); return true; } catch { return false; } }
   async leave() { try { await (this.doc.exitFullscreen?.() ?? this.doc.webkitExitFullscreen?.()); } catch { /* already out */ } }
   toggle() { return this.active ? this.leave() : this.enter(); }
 

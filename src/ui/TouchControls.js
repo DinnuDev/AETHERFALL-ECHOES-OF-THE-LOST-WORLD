@@ -9,7 +9,8 @@ const capture = (el, id) => { try { el.setPointerCapture(id); } catch { /* alrea
 
 /** Joystick, swipe-look and buttons. Each finger is tracked separately, so moving, looking and attacking combine. */
 export class TouchControls {
-  constructor(root, ctl, { pause }) {
+  constructor(root, ctl, { pause, at }) {
+    this.at = at;
     this.ctl = ctl; this.knob = h('i'); this.base = h('div.stick', {}, this.knob); this.move = h('div.zone.left', { 'data-id': 'touch-move' }); this.look = h('div.zone.right', { 'data-id': 'touch-look' });
     const b = (k) => { const e = h(`button.tb.${k}`, { 'aria-label': { jump: 'Jump', dash: 'Dash', dodge: 'Dodge', attack: 'Blade', fire: 'Bolt', interact: 'Interact', pause: 'Pause' }[k], 'data-id': `touch-${k}`, tabindex: -1 }, h('svg', { viewBox: '0 0 24 24' }, h('path', { d: ICON[k] }))); this.bind(e, k, pause); return e; };
     this.btn = Object.fromEntries(['jump', 'dash', 'dodge', 'attack', 'fire', 'interact', 'pause'].map((k) => [k, b(k)]));
@@ -21,19 +22,19 @@ export class TouchControls {
   buzz(ms = 8) { try { navigator.vibrate?.(ms); } catch { /* not allowed */ } }
 
   bind(e, k, pause) {
-    e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); capture(e, ev.pointerId); e.classList.add('down'); this.buzz(); if (k === 'pause') pause(); else this.ctl.press(k); if (k === 'attack' || k === 'fire') { e._x = ev.clientX; e._y = ev.clientY; } });
-    e.addEventListener('pointermove', (ev) => { if (e._x === undefined) return; this.ctl.look.x += (ev.clientX - e._x) * 0.0052; this.ctl.look.y += (ev.clientY - e._y) * 0.0042; e._x = ev.clientX; e._y = ev.clientY; }); // drag off a button to keep steering the view
+    e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); capture(e, ev.pointerId); e.classList.add('down'); this.buzz(); if (k === 'pause') pause(); else this.ctl.press(k); if (k === 'attack' || k === 'fire') { const q = this.at(ev); e._x = q.x; e._y = q.y; } });
+    e.addEventListener('pointermove', (ev) => { if (e._x === undefined) return; const q = this.at(ev); this.ctl.look.x += (q.x - e._x) * 0.0052; this.ctl.look.y += (q.y - e._y) * 0.0042; e._x = q.x; e._y = q.y; }); // drag off a button to keep steering the view
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(t, () => { e.classList.remove('down'); e._x = undefined; this.ctl.up(k); });
   }
   sticks() {
     const m = this.move, end = (e) => { if (e.pointerId !== this.sid) return; this.sid = null; this.base.classList.remove('on'); this.ctl.stick.x = this.ctl.stick.y = 0; this.knob.style.transform = ''; };
-    m.addEventListener('pointerdown', (e) => { if (this.sid != null) return; e.preventDefault(); this.sid = e.pointerId; capture(m, e.pointerId); this.ox = e.clientX; this.oy = e.clientY; this.base.style.left = `${e.clientX}px`; this.base.style.top = `${e.clientY}px`; this.base.classList.add('on'); });
-    m.addEventListener('pointermove', (e) => { if (e.pointerId !== this.sid) return; let x = e.clientX - this.ox, y = e.clientY - this.oy; const l = Math.hypot(x, y); if (l > STICK) { this.ox += (x / l) * (l - STICK) * 0.35; this.oy += (y / l) * (l - STICK) * 0.35; x = (x / l) * STICK; y = (y / l) * STICK; } this.knob.style.transform = `translate(${x}px,${y}px)`; const k = Math.min(1, l / STICK), n = k < 0.14 ? 0 : (k - 0.14) / 0.72; this.ctl.stick.x = l ? (x / Math.max(1, Math.min(l, STICK))) * Math.min(1, n) : 0; this.ctl.stick.y = l ? (y / Math.max(1, Math.min(l, STICK))) * Math.min(1, n) : 0; });
+    m.addEventListener('pointerdown', (e) => { if (this.sid != null) return; e.preventDefault(); this.sid = e.pointerId; capture(m, e.pointerId); const q = this.at(e); this.ox = q.x; this.oy = q.y; this.base.style.left = `${q.x}px`; this.base.style.top = `${q.y}px`; this.base.classList.add('on'); });
+    m.addEventListener('pointermove', (e) => { if (e.pointerId !== this.sid) return; const q = this.at(e); let x = q.x - this.ox, y = q.y - this.oy; const l = Math.hypot(x, y); if (l > STICK) { this.ox += (x / l) * (l - STICK) * 0.35; this.oy += (y / l) * (l - STICK) * 0.35; x = (x / l) * STICK; y = (y / l) * STICK; } this.knob.style.transform = `translate(${x}px,${y}px)`; const k = Math.min(1, l / STICK), n = k < 0.14 ? 0 : (k - 0.14) / 0.72; this.ctl.stick.x = l ? (x / Math.max(1, Math.min(l, STICK))) * Math.min(1, n) : 0; this.ctl.stick.y = l ? (y / Math.max(1, Math.min(l, STICK))) * Math.min(1, n) : 0; });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) m.addEventListener(t, end);
   }
   looks() {
-    const r = this.look; let id = null, x = 0, y = 0; r.addEventListener('pointerdown', (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; capture(r, id); x = e.clientX; y = e.clientY; });
-    r.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const s = 3.4 / Math.max(420, Math.min(innerWidth, 900)); this.ctl.look.x += (e.clientX - x) * s; this.ctl.look.y += (e.clientY - y) * s * 0.8; x = e.clientX; y = e.clientY; });
+    const r = this.look; let id = null, x = 0, y = 0; r.addEventListener('pointerdown', (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; capture(r, id); ({ x, y } = this.at(e)); });
+    r.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const s = 3.4 / Math.max(420, Math.min(innerWidth, 900)); const q = this.at(e); this.ctl.look.x += (q.x - x) * s; this.ctl.look.y += (q.y - y) * s * 0.8; ({ x, y } = q); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) r.addEventListener(t, (e) => { if (e.pointerId === id) id = null; });
   }
   update(w) { const on = !!w.prompt; if (on !== this.on) { this.on = on; this.btn.interact.classList.toggle('ready', on); } const d = Math.round((1 - w.player.dashCd / 0.75) * 10) / 10; if (d !== this.d) { this.d = d; this.btn.dash.style.setProperty('--k', d); } }
