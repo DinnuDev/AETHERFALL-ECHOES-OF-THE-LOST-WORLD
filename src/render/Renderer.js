@@ -81,6 +81,9 @@ export class Renderer {
     if (this.composer) { this.composer.setPixelRatio(pr); this.composer.setSize(this.w, this.h); this.bloom.setSize(Math.max(8, this.w * pr * this.q.bloom), Math.max(8, this.h * pr * this.q.bloom)); this.final.uniforms.uAspect.value = this.w / this.h; }
   }
 
+  /** Resizing blanks the canvas. Draw the same moment again so a turn of the phone never flashes dark. */
+  redraw() { if (this.composer && !this.lost) this.composer.render(0); }
+
   /** Size factor particles use so they look the same at any resolution and field of view. */
   get px() { return ((this.h * this.pr) / 900) * (0.55 / Math.tan((this.camera.fov * Math.PI) / 360)); }
 
