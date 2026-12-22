@@ -15,8 +15,7 @@ import { GameState } from './GameState.js';
 import { h, arc } from '../ui/dom.js';
 import { Display } from '../ui/Display.js';
 
-const DAMAGE = { story: 0.5, normal: 1, hard: 1.5 };
-const UPGRADE = { vital: ['Vital lattice', 'Your health runs deeper'], capacitor: ['Aether capacitor', 'You carry more energy'], resonance: ['Blade resonance', 'Your blade and bolts hit harder'] };
+import { RELICS, buy } from '../player/Skills.js';
 
 /** Wires simulation, view, sound, interface and saving together. Holds no game rules of its own. */
 export class Game {
@@ -57,7 +56,7 @@ export class Game {
       get progress() { return g.progress; }, get settings() { return g.settings; }, get save() { return g.save; }, get installPrompt() { return g.installPrompt; }, get display() { return g.display; }, device: () => g.input.device, sound: (k) => g.audio.ui(k),
       resume: () => { const r = g.progress.run; if (r) g.start(r.level, r); else g.start((LEVELS.find((l) => !g.progress.completed.includes(l.id)) || LEVELS[0]).id); }, newGame: async () => { g.progress = await g.save.startNew(g.progress); g.start('garden'); }, playLevel: (id) => g.start(id),
       changeSetting: (k) => g.applySetting(k), restore: async () => { g.progress = (await g.save.restoreBackup(g.progress)) || g.progress; }, install: async () => { const p = g.installPrompt; if (!p) return false; g.installPrompt = null; await p.prompt(); return (await p.userChoice)?.outcome === 'accepted'; },
-      unpause: () => g.unpause(), saveNow: () => g.store(), toCheckpoint: () => { g.unpause(); g.stage.world.respawn(); g.facing(); }, respawn: () => { g.state.go('playing'); g.stage.world.respawn(); g.facing(); }, quit: (credits) => g.title(credits), atTitle: () => g.takeUpdate(),
+      purse: () => g.purse(), buy: (id) => g.buySkill(id), unpause: () => g.unpause(), saveNow: () => g.store(), toCheckpoint: () => { g.unpause(); g.stage.world.respawn(); g.facing(); }, respawn: () => { g.state.go('playing'); g.stage.world.respawn(); g.facing(); }, quit: (credits) => g.title(credits), atTitle: () => g.takeUpdate(),
     };
   }
 
@@ -67,7 +66,7 @@ export class Game {
     this.menu.title({ damaged: 'Your save could not be read. It was set aside, and a new journey is ready.', 'restored-backup': 'Your latest save could not be read, so your previous journey was restored.', unavailable: 'This browser is not letting the game store data. You can play, but progress will not be kept.' }[status] || (this.renderer.software ? 'This browser is not using your graphics card, so the game will run slowly. Turn on graphics (hardware) acceleration in your browser settings, then restart the browser.' : undefined));
   }
   /** Title screen: Kael waits in the place the player last reached. */
-  async backdrop() { const id = this.progress.run?.level || 'garden'; if (this.stage.world?.level.id !== id || this.stage.used) await this.stage.load(id, { upgrades: this.progress.upgrades }); this.stage.used = false; this.menuT = 0; const w = this.stage.world; w.player.yaw = w.spawnPoint().yaw + Math.PI + 0.25; this.stage.kael.yaw = null; this.audio.setTheme('menu'); this.audio.muffle(false); }
+  async backdrop() { const id = this.progress.run?.level || 'garden'; if (this.stage.world?.level.id !== id || this.stage.used) await this.stage.load(id, this.kept()); this.stage.used = false; this.menuT = 0; const w = this.stage.world; w.player.yaw = w.spawnPoint().yaw + Math.PI + 0.25; this.stage.kael.yaw = null; this.audio.setTheme('menu'); this.audio.muffle(false); }
 
   async title(credits) {
     this.cover('Returning'); this.audio.setTheme('menu'); await this.wait(420); if (!this.state.go('menu')) return; this.stage.used = true; if (this.takeUpdate()) return;
@@ -79,12 +78,12 @@ export class Game {
     try {
       this.cover(meta.name); this.menu.hide(); if (this.input.device === 'keys') this.input.lock(); else if (this.input.device === 'touch') this.display.enter(); await this.wait(420); this.state.go('loading');
       const fresh = !run && this.stage.world?.level.id === id && !this.stage.used && Object.keys(this.progress.upgrades).every((u) => this.stage.world.upgrades[u]);
-      if (!fresh) await this.stage.load(id, { snapshot: run, upgrades: this.progress.upgrades });
-      const w = this.stage.world; w.player.yaw = w.spawnPoint().yaw; this.stage.kael.yaw = null; w.damageScale = DAMAGE[this.settings.difficulty]; this.stage.used = true; this.levelTime = 0; this.hud.reset(); this.facing(); this.audio.setTheme(id); this.state.go('playing'); if (!run) this.store(); this.reveal();
+      if (!fresh) await this.stage.load(id, { snapshot: run, ...this.kept() });
+      const w = this.stage.world; w.learn({ ...this.progress.skills }, this.progress.bank); w.player.hp = w.player.maxHp; w.player.yaw = w.spawnPoint().yaw; this.stage.kael.yaw = null; w.challenge(this.settings.difficulty); this.stage.used = true; this.levelTime = 0; this.hud.reset(); this.facing(); this.audio.setTheme(id); this.state.go('playing'); if (!run) this.store(); this.reveal();
       if (!run) { const dur = this.hud.say(w.level.intro); this.cine.play({ ...shots.arrival(w.player, w.player.yaw), done: () => {} }); setTimeout(() => this.state.is('playing') && this.hud.title(w.level.name, w.level.subtitle, 4.6), 900); this.introEnds = dur; } else this.hud.title(w.level.name, 'Continuing from your checkpoint', 3);
     } catch (e) { this.fail(e, () => this.start(id, run)); } finally { this.busy = false; }
   }
-  async reload() { const w = this.stage.world; if (!w) return; const s = w.snapshot(), id = w.level.id, st = this.state.current; await this.stage.load(id, { snapshot: s, upgrades: w.upgrades }); if (st === 'menu') this.stage.used = false; this.facing(); }
+  async reload() { const w = this.stage.world; if (!w) return; const s = w.snapshot(), id = w.level.id, st = this.state.current; await this.stage.load(id, { snapshot: s, upgrades: w.upgrades, skills: w.skills, bank: w.bank }); this.stage.world.challenge(this.settings.difficulty); if (st === 'menu') this.stage.used = false; this.facing(); }
 
   facing() { this.cam.snap(this.stage.world.player.yaw); this.input.release(); }
   wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -101,9 +100,9 @@ export class Game {
 
   autoQuality() { return this.renderer.software ? 'low' : detectQuality(); }
   applyAll() { this.renderer.onStruggle = () => { if (this.settings.quality === 'auto') this.renderer.setQuality('low'); }; this.renderer.setQuality(this.settings.quality === 'auto' ? this.autoQuality() : this.settings.quality); this.applySetting(); }
-  applySetting(k) { const s = this.settings; this.audio.setVolumes(s); this.hud.subtitles = s.subtitles; this.renderer.bright = s.brightness; if (this.stage.world) this.stage.world.damageScale = DAMAGE[s.difficulty]; if (k === 'quality') this.renderer.setQuality(s.quality === 'auto' ? this.autoQuality() : s.quality); if (k) this.save.saveSettings(s); }
+  applySetting(k) { const s = this.settings; this.audio.setVolumes(s); this.hud.subtitles = s.subtitles; this.renderer.bright = s.brightness; if (this.stage.world) this.stage.world.challenge(s.difficulty); if (k === 'quality') this.renderer.setQuality(s.quality === 'auto' ? this.autoQuality() : s.quality); if (k) this.save.saveSettings(s); }
 
-  store() { const w = this.stage.world; this.progress = { ...this.progress, upgrades: { ...w.upgrades }, run: w.complete ? null : w.snapshot(), playTime: this.progress.playTime + (this.levelTime - (this.storedAt || 0)) }; this.storedAt = this.levelTime; return this.save.save(this.progress).catch(() => false); }
+  store() { const w = this.stage.world; this.progress = { ...this.progress, upgrades: { ...w.upgrades }, skills: { ...w.skills }, bank: w.bank, run: w.complete ? null : w.snapshot(), playTime: this.progress.playTime + (this.levelTime - (this.storedAt || 0)) }; this.storedAt = this.levelTime; return this.save.save(this.progress).catch(() => false); }
 
   // ---- simulation --------------------------------------------------------
   step(dt, first) {
@@ -119,13 +118,13 @@ export class Game {
       case 'say': H.say(e.lines); break; case 'hint': H.showHint(e, this.input.device); break;
       case 'checkpoint': this.store().then((ok) => H.toast(ok ? 'Checkpoint saved' : 'Checkpoint reached')); break;
       case 'lore': H.hush(); H.say([{ who: 'echo', text: e.lore.text }]); H.toast(e.lore.title, 5); break;
-      case 'upgrade': { const [a, b] = UPGRADE[e.kind]; H.title(a, b, 3.6); this.store(); break; }
+      case 'upgrade': { const [a, b] = RELICS[e.kind]; H.title(a, b, 3.6); this.store(); break; }
       case 'puzzleSolved': if (e.focus) this.cine.play(shots.focus(e.focus, w.player)); break;
       case 'puzzleFail': H.toast('That was not the order'); break; case 'noEnergy': H.toast('Not enough energy', 1); break;
-      case 'enemyHit': this.freeze = e.heavy ? 0.06 : 0.032; sh(e.heavy ? 0.3 : 0.14); break; case 'bossHit': this.freeze = e.heavy ? 0.07 : 0.035; sh(0.24); break; case 'enemyDeath': sh(0.3); break;
+      case 'enemyHit': this.freeze = e.heavy ? 0.06 : 0.032; sh(e.heavy ? 0.3 : 0.14); break; case 'bossHit': this.freeze = e.heavy ? 0.07 : 0.035; sh(0.24); break; case 'enemyDeath': sh(0.3); break; case 'bossChip': this.freeze = e.heavy ? 0.03 : 0.015; sh(0.1); break; case 'heal': H.healed(); break; case 'secondWind': H.toast('Second wind', 2.4); R.speed = 1; break;
       case 'deflect': case 'clash': this.freeze = 0.08; sh(0.36); break; case 'playerHurt': R.hurt = 1; sh(0.55); this.input.device === 'touch' && this.touch.buzz(40); break;
       case 'dash': R.speed = 0.9; break; case 'land': if (e.power > 0.55) sh(0.24); break; case 'bossSlam': sh(0.5); break; case 'blast': sh(e.boss ? 0.45 : 0.2); break; case 'crusher': if (Math.abs(e.z - w.player.z) < 14) sh(0.14); break; case 'lightning': sh(0.22); break; case 'beamReflect': case 'shock': case 'crownBreak': case 'anchorCut': sh(0.5); this.freeze = 0.09; break;
-      case 'fall': this.renderer.fx.fade = 1; this.cam.ready = false; break; case 'respawn': this.renderer.fx.fade = 1; break;
+      case 'fall': this.renderer.fx.fade = 1; this.cam.ready = false; break; case 'respawn': this.renderer.fx.fade = 1; if (w.tries) H.toast('You know its rhythm now. Its blows land softer', 4); break;
       case 'bossIntro': H.hush(); this.cine.play({ ...shots.bossIntro(e.boss, w.player), done: () => e.boss.endIntro() }); setTimeout(() => this.cine.active && H.title(e.boss.name[0] + e.boss.name.slice(1).toLowerCase(), e.boss.title, 3.2), 2100); break;
       case 'bossPhase': sh(0.6); break; case 'bossDefeat': H.hush(); this.cine.play({ ...shots.bossDefeat(e.boss), skippable: false }); this.slow = 1.5; this.freeze = 0.18; break;
       case 'coreRestored': { this.input.unlock(); H.hush(); const d = Math.max(7, 2.2 + w.level.outro.reduce((t, l) => t + HUD.duration(l) + 0.2, 0)); setTimeout(() => this.state.is('playing') && H.say(w.level.outro), 1800); this.cine.play({ ...shots.core(w.boss, w.player, d), hush: true, done: () => this.finish(w) }); this.store(); break; }
@@ -133,9 +132,19 @@ export class Game {
     }
   }
 
+  /** What Kael carries from place to place. */
+  kept() { const { upgrades, skills, bank } = this.progress; return { upgrades, skills, bank }; }
+  /** Fragments, ranks and relics as they stand now, in a level or on the title screen. */
+  purse() { const w = this.state.is('paused') ? this.stage.world : null; return w ? { bank: w.bank, skills: w.skills, upgrades: w.upgrades } : this.kept(); }
+  buySkill(id) {
+    const p = this.purse(), r = buy(p.bank, p.skills, id); if (!r) return false;
+    if (this.state.is('paused')) { this.stage.world.learn(r.skills, r.bank); this.store(); } else { this.progress = { ...this.progress, ...r }; this.save.save(this.progress).catch(() => {}); }
+    return true;
+  }
+
   finish(w) {
-    const id = w.level.id, i = levelIndex(id); this.progress = completeLevel({ ...this.progress, upgrades: { ...w.upgrades } }, id, w.fragmentCount); this.save.save(this.progress).catch(() => {});
-    this.state.go('complete'); this.audio.setTheme('menu'); this.menu.complete({ name: w.level.name, last: i === LEVELS.length - 1, next: LEVELS[i + 1], fragments: w.fragmentCount, echoes: [w.level.lore.filter((l) => w.done.has(l.id)).length, w.level.lore.length], time: this.levelTime, deaths: w.deaths + w.falls });
+    const id = w.level.id, i = levelIndex(id), stars = 1 + (w.level.lore.every((l) => w.done.has(l.id)) ? 1 : 0) + (w.deaths ? 0 : 1); this.progress = completeLevel({ ...this.progress, upgrades: { ...w.upgrades }, skills: { ...w.skills }, bank: w.bank }, id, w.fragmentCount, stars); this.save.save(this.progress).catch(() => {});
+    this.state.go('complete'); this.audio.setTheme('menu'); this.menu.complete({ name: w.level.name, last: i === LEVELS.length - 1, next: LEVELS[i + 1], fragments: w.fragmentCount, echoes: [w.level.lore.filter((l) => w.done.has(l.id)).length, w.level.lore.length], time: this.levelTime, deaths: w.deaths + w.falls, stars });
   }
 
   // ---- drawing -----------------------------------------------------------
