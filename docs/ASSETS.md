@@ -4,7 +4,7 @@
 
 | Asset | Where it comes from |
 |---|---|
-| Kael, skitter, sentry, bulwark, revenant, Orrum, Karrion, Vael (`public/models/*.glb`) | Authored in code: `tools/build-models.mjs`, `tools/rig.mjs` |
+| Kael, skitter, sentry, bulwark, revenant, lobber, Orrum, Neris, Karrion, Iskarn, Tharn, Vael (`public/models/*.glb`) | Authored in code: `tools/build-models.mjs`, `tools/rig.mjs` |
 | Kael's animations | Keyed in code: `tools/kael-anim.mjs` |
 | Enemy and boss movement | `src/render/Actors.js` |
 | Trees, plants, ruins, machinery, islands | `src/render/Geo.js` |
