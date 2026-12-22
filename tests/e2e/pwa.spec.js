@@ -9,7 +9,7 @@ test('meets the requirements for installing', async ({ page, request }) => {
 });
 raw('after one visit the whole game, every level included, plays with no network', async ({ page, context }) => {
   await open(page); await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller); await context.setOffline(true); await page.reload(); await page.waitForFunction(() => window.aetherfall?.state.current === 'menu', null, { timeout: 120_000 }); await G(page, () => { window.aetherfall.renderer.setQuality('low'); });
-  for (const id of ['machine', 'throne', 'garden']) { await G(page, (l) => { window.aetherfall.stage.used = true; window.aetherfall.start(l); }, id); await playing(page); expect(await G(page, () => window.aetherfall.stage.world.level.id)).toBe(id); }
+  for (const id of ['archive', 'machine', 'frost', 'ember', 'throne', 'garden']) { await G(page, (l) => { window.aetherfall.stage.used = true; window.aetherfall.start(l); }, id); await playing(page); expect(await G(page, () => window.aetherfall.stage.world.level.id)).toBe(id); }
 });
 raw('the menu installs the game directly when the browser offers it', async ({ page }) => {
   await open(page); await G(page, () => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.asked = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); });

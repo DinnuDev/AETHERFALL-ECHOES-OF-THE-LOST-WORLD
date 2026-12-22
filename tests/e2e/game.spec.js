@@ -27,7 +27,7 @@ test('Escape works the moment a menu opens, and pauses and resumes only once per
 
 test('pause stops the world, resume starts it', async ({ page }) => {
   await open(page); await newGame(page); await G(page, () => window.aetherfall.pause()); await expect(page.locator('.menu h2')).toHaveText('Paused'); const t = await G(page, () => window.aetherfall.stage.world.time); await page.waitForTimeout(600); expect(await G(page, () => window.aetherfall.stage.world.time)).toBe(t);
-  await page.locator('[data-id=save]').click(); await expect(page.locator('[data-id=save] small')).toContainText('Saved'); await page.locator('[data-id=resume]').click(); await playing(page); await expect.poll(() => G(page, () => window.aetherfall.stage.world.time)).toBeGreaterThan(t);
+  await page.locator('[data-id=save]').click(); await expect(page.locator('[data-id=save]')).toContainText('Progress saved'); await page.locator('[data-id=resume]').click(); await playing(page); await expect.poll(() => G(page, () => window.aetherfall.stage.world.time)).toBeGreaterThan(t);
 });
 
 test('progress and settings survive a reload', async ({ page }) => {
@@ -41,9 +41,9 @@ test('starting over asks first and keeps the old journey', async ({ page }) => {
   await open(page); await newGame(page); await G(page, async () => { const g = window.aetherfall; await g.store(); await g.title(); }); await page.locator('[data-id=new]').click(); await expect(page.locator('.menu h2')).toHaveText('Start a new journey?'); await page.locator('[data-id=confirm-new]').click(); await playing(page); expect(await G(page, () => !!window.aetherfall.save.backup)).toBe(true);
 });
 
-for (const id of ['garden', 'machine', 'throne']) {
+for (const id of ['garden', 'archive', 'machine', 'frost', 'ember', 'throne']) {
   test(`${id}: loads, the boss can be fought and beaten, and the core completes the level`, async ({ page }) => {
-    await open(page); await G(page, (l) => { window.aetherfall.progress.unlocked = ['garden', 'machine', 'throne']; window.aetherfall.start(l); }, id); await playing(page);
+    await open(page); await G(page, (l) => { window.aetherfall.progress.unlocked = ['garden', 'archive', 'machine', 'frost', 'ember', 'throne']; window.aetherfall.start(l); }, id); await playing(page);
     await G(page, () => { const g = window.aetherfall, w = g.stage.world, b = w.level.boss; g.cine.stop(); w.player.god = true; Object.assign(w.player, { x: b.x, y: b.y + 0.05, z: b.z + 12 }); });
     await expect.poll(() => G(page, () => window.aetherfall.stage.world.boss.state)).toBe('intro'); await page.waitForTimeout(1500); await page.keyboard.press('Space'); await expect.poll(() => G(page, () => window.aetherfall.stage.world.boss.active)).toBe(true); await expect(page.locator('.boss')).toBeVisible();
     for (let n = 1; n <= 3; n++) await G(page, () => { const b = window.aetherfall.stage.world.boss; b.expose(); b.hurt(9999, { melee: true }); });
@@ -51,5 +51,17 @@ for (const id of ['garden', 'machine', 'throne']) {
     expect(await G(page, () => window.aetherfall.progress.completed)).toEqual([id]);
   });
 }
+
+test('fragments buy upgrades from the title and mid-level, and they are kept', async ({ page }) => {
+  await open(page); await G(page, () => { const g = window.aetherfall; g.progress = { ...g.progress, bank: 100 }; }); await page.locator('[data-id=upgrades]').click(); await expect(page.locator('.purse')).toContainText('100'); await page.locator('[data-id=skill-vigor]').click(); await expect(page.locator('.purse')).toContainText('75'); await page.getByRole('button', { name: 'Done' }).click();
+  await newGameKeeping(page); expect(await G(page, () => window.aetherfall.stage.world.player.maxHp)).toBe(115); await G(page, () => window.aetherfall.pause()); await page.locator('[data-id=upgrades]').click(); await page.locator('[data-id=skill-edge]').click(); await expect(page.locator('.purse')).toContainText('50'); await page.keyboard.press('Escape'); await expect(page.locator('.menu h2')).toHaveText('Paused');
+  expect(await G(page, () => window.aetherfall.stage.world.player.power)).toBeCloseTo(1.12); await G(page, () => window.aetherfall.save.queue); await page.reload(); await page.waitForFunction(() => window.aetherfall?.state.current === 'menu', null, { timeout: 120_000 }); expect(await G(page, () => [window.aetherfall.progress.bank, window.aetherfall.progress.skills])).toEqual([50, { vigor: 1, edge: 1 }]);
+});
+const newGameKeeping = async (page) => { await G(page, () => { window.aetherfall.start('garden'); }); await playing(page); await G(page, () => { const g = window.aetherfall; g.cine.stop(); g.hud.hush(); }); };
+
+test('a fallen enemy leaves a health orb that can be seen, and it heals', async ({ page }) => {
+  await open(page); await newGame(page); await G(page, () => { const w = window.aetherfall.stage.world; w.player.hp = w.player.maxHp; w.dropHealth(w.player.x + 1, w.player.y + 1, w.player.z, 1); });
+  await expect.poll(() => G(page, () => window.aetherfall.stage.view.orbs.count)).toBe(1); await G(page, () => { window.aetherfall.stage.world.player.hp = 40; }); await expect.poll(() => G(page, () => window.aetherfall.stage.world.player.hp)).toBeGreaterThanOrEqual(54);
+});
 
 test('defeat offers another try from the checkpoint', async ({ page }) => { await open(page); await newGame(page); await G(page, () => { const w = window.aetherfall.stage.world; w.player.god = false; w.player.damage(999, null, w); }); await expect(page.locator('[data-id=respawn]')).toBeVisible(); await page.locator('[data-id=respawn]').click(); await playing(page); expect(await G(page, () => window.aetherfall.stage.world.player.hp)).toBe(100); });
