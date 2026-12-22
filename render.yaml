@@ -2,7 +2,7 @@
 services:
   - type: web
     runtime: static
-    name: aetherfall
+    name: aetherfall-echoes
     branch: main
     autoDeployTrigger: commit
     buildCommand: npm ci && npm run build

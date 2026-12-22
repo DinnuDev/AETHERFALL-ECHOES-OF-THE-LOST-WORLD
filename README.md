@@ -2,7 +2,7 @@
 
 A third-person 3D action-adventure that runs in the browser. Cross a falling world as Kael, wake its three energy cores, and face the guardians left to watch them.
 
-**Play it: https://aetherfall-gzcr.onrender.com**
+**Play it: https://aetherfall-echoes.onrender.com**
 
 ![Title screen](docs/media/title.jpg)
 
