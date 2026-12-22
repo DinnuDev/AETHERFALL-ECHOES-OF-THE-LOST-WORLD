@@ -1,5 +1,6 @@
 import { h, clearEl, time } from './dom.js';
 import { settingsView } from './Settings.js';
+import { SKILLS, RELICS, rank, price } from '../player/Skills.js';
 import { LEVELS } from '../world/LevelManager.js';
 
 /** Every full-screen menu: title, levels, settings, credits, pause, defeat and level end. */
@@ -22,7 +23,7 @@ export class MainMenu {
     const { progress: p } = this.api, has = !!(p && (p.run || p.completed.length)), at = p?.run ? LEVELS.find((l) => l.id === p.run.level).name : has ? LEVELS.find((l) => !p.completed.includes(l.id))?.name || 'All cores restored' : null;
     this.show(h('div.title', {},
       h('h1', {}, 'Aetherfall', h('span', {}, 'Echoes of the Lost World')),
-      h('nav', {}, this.btn('Continue', () => this.api.resume(), { id: 'continue', disabled: !has, first: has, note: at }), this.btn('New game', () => (has ? this.confirmNew() : this.api.newGame()), { id: 'new', first: !has }), this.btn('Level selection', () => this.levels(), { id: 'levels' }), this.btn('Settings', () => this.settings(() => this.title()), { id: 'settings' }), !this.api.display.installed && this.btn('Install game', () => this.install(), { id: 'install' }), this.btn('Credits', () => this.credits(), { id: 'credits' })),
+      h('nav', {}, this.btn('Continue', () => this.api.resume(), { id: 'continue', disabled: !has, first: has, note: at }), this.btn('New game', () => (has ? this.confirmNew() : this.api.newGame()), { id: 'new', first: !has }), this.btn('Upgrades', () => this.upgrades(() => this.title()), { id: 'upgrades' }), this.btn('Level selection', () => this.levels(), { id: 'levels' }), this.btn('Settings', () => this.settings(() => this.title()), { id: 'settings' }), !this.api.display.installed && this.btn('Install game', () => this.install(), { id: 'install' }), this.btn('Credits', () => this.credits(), { id: 'credits' })),
       (this.notice = notice) && h('p.notice', { role: 'status' }, notice)), 'at-title'); this.api.atTitle?.();
   }
 
@@ -37,7 +38,17 @@ export class MainMenu {
 
   levels() {
     const { progress: p } = this.api;
-    this.show(h('div.sheet.levels', {}, h('h2', {}, 'Level selection'), h('ol', {}, LEVELS.map((l, i) => { const open = p?.unlocked.includes(l.id), done = p?.completed.includes(l.id); return h('li', { class: `${l.id}${open ? '' : ' shut'}` }, h('button', { disabled: !open, 'data-id': `level-${l.id}`, 'data-first': i === 0, onclick: () => { this.api.sound('ok'); this.api.playLevel(l.id); } }, h('b', {}, l.numeral), h('span', {}, l.name, h('small', {}, open ? l.blurb : `Restore the core in ${LEVELS[i - 1].name} to open this`)), done && h('em', {}, `Core restored, ${p.best[l.id] || 0} fragments`))); })), h('div.foot', {}, this.btn('Back', () => this.title(), { back: true }))), 'over');
+    this.show(h('div.sheet.levels', {}, h('header', {}, h('h2', {}, 'Level selection'), this.btn('Back', () => this.title(), { back: true, cls: 'go' })), h('ol', {}, LEVELS.map((l, i) => { const open = p?.unlocked.includes(l.id), done = p?.completed.includes(l.id); return h('li', { class: `${l.id}${open ? '' : ' shut'}` }, h('button', { disabled: !open, 'data-id': `level-${l.id}`, 'data-first': i === 0, onclick: () => { this.api.sound('ok'); this.api.playLevel(l.id); } }, h('b', {}, l.numeral), h('span', {}, l.name, h('small', {}, open ? l.blurb : `Restore the core in ${LEVELS[i - 1].name} to open this`)), done && h('em', { 'aria-label': `Core restored, ${p.stars?.[l.id] || 1} of 3 marks` }, marks(p.stars?.[l.id] || 1)))); }))), 'over');
+  }
+
+  /** Spend fragments. Opened from the title, the pause menu and the end of a level. */
+  upgrades(done, focus) {
+    const { bank, skills, upgrades } = this.api.purse(), groups = [...new Set(SKILLS.map((s) => s.group))], relics = Object.keys(RELICS).filter((k) => upgrades[k]);
+    const card = (s) => { const n = rank(skills, s.id), c = price(skills, s.id), can = c !== null && bank >= c; return h('li', {}, h('button', { 'data-id': `skill-${s.id}`, 'aria-disabled': !can && 'true', class: c === null ? 'full' : can ? 'can' : '', onclick: () => { if (this.api.buy(s.id)) { this.api.sound('ok'); this.upgrades(done, s.id); } else this.api.sound('back'); } }, h('span', {}, s.name, h('small', {}, s.text)), h('i.ranks', { 'aria-label': `Rank ${n} of ${s.costs.length}` }, s.costs.map((_, i) => h(i < n ? 'u.on' : 'u'))), h('em', {}, c === null ? 'Complete' : `${c}`))); };
+    const at = this.el.querySelector('.sheet')?.scrollTop || 0;
+    this.show(h('div.sheet.skills', {}, h('header', {}, h('h2', {}, 'Upgrades'), h('p.purse', { role: 'status' }, h('b', {}, `${bank}`), ' fragments'), h('button.go', { 'data-back': true, 'data-first': !focus, onclick: () => { this.api.sound('back'); done(); } }, 'Done')), h('div.groups', {}, groups.map((g) => h('section', {}, h('h3', {}, g), h('ol', {}, SKILLS.filter((s) => s.group === g).map(card))))),
+      h('p.note', {}, relics.length ? `Relics found: ${relics.map((k) => RELICS[k][0]).join(', ')}.` : 'Defeat enemies and explore for fragments. Every level also hides one relic.')), 'over');
+    if (focus) { const e = this.el.querySelector(`[data-id=skill-${focus}]`); e.dataset.first = ''; this.el.classList.add('in'); this.el.querySelector('.sheet').scrollTop = at; }
   }
 
   settings(done) { const a = this.api; this.show(settingsView(a.settings, { change: a.changeSetting, backup: a.save.backup, persistent: a.save.persistent, restore: async () => { await a.restore(); this.title('Your previous journey is back.'); }, display: a.display, done: () => { a.sound('back'); done(); } }), 'over'); }
@@ -47,13 +58,15 @@ export class MainMenu {
   }
 
   pause(info) {
-    this.show(h('div.sheet.small', {}, h('h2', {}, 'Paused'), h('p', {}, `${info.level}. ${info.objective}.`), h('nav', {}, this.btn('Resume', () => this.api.unpause(), { first: true, back: true, id: 'resume' }), this.btn('Save progress', async () => { const ok = await this.api.saveNow(); this.el.querySelector('[data-id=save] small').textContent = ok ? 'Saved at your last checkpoint' : 'This browser is not letting the game store data'; }, { id: 'save', note: 'Keeps your last checkpoint and everything collected' }), this.btn('Return to checkpoint', () => this.api.toCheckpoint(), { id: 'checkpoint' }), this.btn('Settings', () => this.settings(() => this.pause(info)), { id: 'settings' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' })), this.controls()), 'over paused');
+    this.show(h('div.sheet.small', {}, h('h2', {}, 'Paused'), h('p', {}, `${info.level}. ${info.objective}.`), h('nav', {}, this.btn('Resume', () => this.api.unpause(), { first: true, back: true, id: 'resume' }), this.btn('Save progress', async () => { const ok = await this.api.saveNow(); this.el.querySelector('[data-id=save] span').textContent = ok ? 'Progress saved' : 'This browser will not store data'; }, { id: 'save', note: 'Keeps everything collected' }), this.btn('Upgrades', () => this.upgrades(() => this.pause(info)), { id: 'upgrades' }), this.btn('Return to checkpoint', () => this.api.toCheckpoint(), { id: 'checkpoint' }), this.btn('Settings', () => this.settings(() => this.pause(info)), { id: 'settings' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' })), this.controls()), 'over paused');
   }
   controls() { const d = this.api.device(); const rows = { keys: [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump, twice for a second lift'], ['Shift', 'Dash, hold to sprint'], ['Q', 'Dodge'], ['Left click', 'Blade'], ['Right click', 'Bolt, hold to aim'], ['E', 'Interact']], pad: [['Left stick', 'Move'], ['Right stick', 'Look'], ['A', 'Jump'], ['RB', 'Dash, hold to sprint'], ['B', 'Dodge'], ['X', 'Blade'], ['RT', 'Bolt, hold LT to aim'], ['Y', 'Interact']], touch: [['Left thumb', 'Move'], ['Right side, swipe', 'Look'], ['Dash, held', 'Sprint']] }[d]; return h('dl', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])); }
 
   dead() { this.show(h('div.sheet.small', {}, h('h2', {}, 'The light went out'), h('p', {}, 'Your last checkpoint still remembers you.'), h('nav', {}, this.btn('Rise again', () => this.api.respawn(), { first: true, id: 'respawn' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' }))), 'over fallen'); }
 
   complete(r) {
-    this.show(h('div.sheet.small.done', {}, h('h2', {}, r.last ? 'The land comes down gently' : `${r.name} is restored`), r.last && h('p', {}, 'Three cores burn, and the people inside them are lowering a world to the ground. Somewhere below, someone has left a lamp in the window. Kael goes to find out who.'), h('dl', {}, h('dt', {}, 'Fragments'), h('dd', {}, `${r.fragments}`), h('dt', {}, 'Echoes heard'), h('dd', {}, `${r.echoes[0]} of ${r.echoes[1]}`), h('dt', {}, 'Time'), h('dd', {}, time(r.time)), h('dt', {}, 'Times fallen'), h('dd', {}, `${r.deaths}`)), h('nav', {}, r.next && this.btn(`Go on to ${r.next.name}`, () => this.api.playLevel(r.next.id), { first: true, id: 'next' }), r.last && this.btn('Credits', () => { this.api.quit(true); }, { first: true, id: 'credits' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' }))), 'over');
+    this.show(h('div.sheet.small.done', {}, h('h2', {}, r.last ? 'The land comes down gently' : `${r.name} is restored`), r.last && h('p', {}, 'Six cores burn, and the people inside them are lowering a world to the ground. Somewhere below, someone has left a lamp in the window. Kael goes to find out who.'), h('p.marks', { 'aria-label': `${r.stars} of 3 marks` }, marks(r.stars), h('small', {}, 'Core restored, every echo heard, never fallen in battle')), h('dl', {}, h('dt', {}, 'Fragments'), h('dd', {}, `${r.fragments}`), h('dt', {}, 'Echoes heard'), h('dd', {}, `${r.echoes[0]} of ${r.echoes[1]}`), h('dt', {}, 'Time'), h('dd', {}, time(r.time)), h('dt', {}, 'Times fallen'), h('dd', {}, `${r.deaths}`)), h('nav', {}, r.next && this.btn(`Go on to ${r.next.name}`, () => this.api.playLevel(r.next.id), { first: true, id: 'next' }), r.last && this.btn('Credits', () => { this.api.quit(true); }, { first: true, id: 'credits' }), this.btn('Upgrades', () => this.upgrades(() => this.complete(r)), { id: 'upgrades' }), this.btn('Leave to title', () => this.api.quit(), { id: 'quit' }))), 'over');
   }
 }
+/** Three marks per level, filled as they are earned. */
+const marks = (n) => [0, 1, 2].map((i) => h(i < n ? 'i.mark.on' : 'i.mark'));
