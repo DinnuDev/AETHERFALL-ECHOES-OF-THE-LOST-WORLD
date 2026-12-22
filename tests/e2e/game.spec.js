@@ -20,6 +20,11 @@ test('looking around turns the view, and moving follows the view', async ({ page
   const turned = await G(page, () => window.aetherfall.cam.yaw), a = await pos(page); await page.keyboard.down('KeyW'); await expect.poll(async () => { const b = await pos(page); return Math.hypot(b.x - a.x, b.z - a.z); }).toBeGreaterThan(2); await page.keyboard.up('KeyW'); const b = await pos(page); expect(Math.abs(Math.atan2(Math.sin(Math.atan2(b.x - a.x, b.z - a.z) - turned), Math.cos(Math.atan2(b.x - a.x, b.z - a.z) - turned)))).toBeLessThan(0.35);
 });
 
+test('Escape works the moment a menu opens, and pauses and resumes only once per press', async ({ page }) => {
+  await open(page); expect(await G(page, () => { const g = window.aetherfall, esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); g.menu.credits(); esc(); return g.menu.kind; })).toBe('at-title');
+  await newGame(page); const press = () => G(page, () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); return window.aetherfall.state.current; }); expect(await press()).toBe('paused'); expect(await press()).toBe('playing');
+});
+
 test('pause stops the world, resume starts it', async ({ page }) => {
   await open(page); await newGame(page); await G(page, () => window.aetherfall.pause()); await expect(page.locator('.menu h2')).toHaveText('Paused'); const t = await G(page, () => window.aetherfall.stage.world.time); await page.waitForTimeout(600); expect(await G(page, () => window.aetherfall.stage.world.time)).toBe(t);
   await page.locator('[data-id=save]').click(); await expect(page.locator('[data-id=save] small')).toContainText('Saved'); await page.locator('[data-id=resume]').click(); await playing(page); await expect.poll(() => G(page, () => window.aetherfall.stage.world.time)).toBeGreaterThan(t);

@@ -15,7 +15,7 @@ export async function open(page, quality = 'low') {
   await G(page, (q) => { const g = window.aetherfall; g.settings.quality = q; g.renderer.setQuality(q); g.renderer.adapt.scale = 0.5; }, quality);
 }
 export const playing = (page) => page.waitForFunction(() => window.aetherfall.state.current === 'playing' && !window.aetherfall.busy, null, { timeout: 120_000 });
-export async function newGame(page) { await page.locator('[data-id=new]').click(); await playing(page); await G(page, () => { const g = window.aetherfall; g.cine.stop(); g.hud.hush(); g.stage.world.player.god = true; }); }
+export async function newGame(page) { await page.locator('[data-id=new]').click(); await playing(page); await G(page, () => { const g = window.aetherfall; g.cine.stop(); g.hud.hush(); g.stage.world.player.god = true; return g.display.leave(); }); }
 export const pos = (page) => G(page, () => { const p = window.aetherfall.stage.world.player; return { x: p.x, y: p.y, z: p.z, jumps: p.jumps, grounded: p.grounded }; });
 /** Has Kael played this move since the level began? Brief states are easy to miss when polling slow software rendering. */
 export const did = (page, move) => G(page, (m) => window.aetherfall.stage.kael.t[m] !== undefined, move);
