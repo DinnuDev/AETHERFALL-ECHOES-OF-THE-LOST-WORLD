@@ -27,7 +27,8 @@ The bots cannot die, but they get no other help: they walk, jump, solve and figh
 | Unit tests | 84 of 84 passed |
 | Chromium 1243, desktop | 19 of 19 passed |
 | Chromium 1243, phone and tablet emulation | 14 of 14 passed |
-| Firefox, Safari (WebKit), iPhone (WebKit) | **Not run.** The browsers could not be downloaded on the build machine. The `Test` workflow on GitHub runs them |
+| WebKit 2.52 (Safari's engine, on Linux) | All three levels loaded and played: walking, jumping and saving worked, with no graphics errors. A scripted check, not the full suite |
+| Firefox | **Not confirmed.** On GitHub's test machine the game did not reach the title screen in time. The cause is not known yet; that machine has no graphics card |
 | Physical phones, tablets and gamepads | **Not run** |
 | Frame rate on real graphics hardware | **Not measured.** Tests used software rendering |
 
