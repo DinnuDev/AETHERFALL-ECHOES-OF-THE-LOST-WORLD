@@ -3,7 +3,7 @@ import { LevelBuilder } from '../LevelBuilder.js';
 /** THE HOLLOW MACHINE — timing, moving ground, and a furnace that charges. */
 export default function build() {
   const b = new LevelBuilder({
-    id: 'machine', index: 1, name: 'The Hollow Machine', subtitle: 'Level Two', theme: 'machine', seed: 23, killY: -24,
+    id: 'machine', index: 2, name: 'The Hollow Machine', subtitle: 'Level Three', theme: 'machine', seed: 23, killY: -24,
     objective: 'Descend into the works',
     intro: [
       { who: 'KAEL', text: 'No dust. A thousand years and no dust. Who has been sweeping?' },
@@ -13,7 +13,7 @@ export default function build() {
       { who: 'KAEL', text: 'The intake logs. They are not measuring ore, Ilen. They are names.' },
       { who: 'ILEN', text: 'The land was falling. We had nothing left to burn that would hold it. So we asked who was willing.' },
       { who: 'KAEL', text: 'How many?' },
-      { who: 'ILEN', text: 'Go up to the throne. Ask him. He was the last one we asked.' },
+      { who: 'ILEN', text: 'More than the ledger holds. Follow the cold air up, to the Choir. They kept count by singing.' },
     ],
   });
   const plate = (id, x, z, w, d, y, o) => b.box(id, x, z, w, d, y, { mat: 'metal', h: 1.6, ...o });

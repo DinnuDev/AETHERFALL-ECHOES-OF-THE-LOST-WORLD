@@ -12,7 +12,7 @@ export default function build() {
     outro: [
       { who: 'ILEN', text: 'One core burns again. Did you feel the ground stop shaking?' },
       { who: 'KAEL', text: 'I felt something else. For a second there were voices. Hundreds.' },
-      { who: 'ILEN', text: 'Yes. Go down, into the Hollow Machine. That is where we learned to do it.' },
+      { who: 'ILEN', text: 'Yes. Go on, to the Drowned Archive. That is where we wrote down how.' },
     ],
   });
 

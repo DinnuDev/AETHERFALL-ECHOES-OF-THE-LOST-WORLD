@@ -3,7 +3,7 @@ import { LevelBuilder } from '../LevelBuilder.js';
 /** THE SHATTERED THRONE — everything learned, in a storm. */
 export default function build() {
   const b = new LevelBuilder({
-    id: 'throne', index: 2, name: 'The Shattered Throne', subtitle: 'Level Three', theme: 'throne', seed: 37, killY: -26,
+    id: 'throne', index: 5, name: 'The Shattered Throne', subtitle: 'Level Six', theme: 'throne', seed: 37, killY: -26,
     objective: 'Cross the breaking causeway',
     intro: [
       { who: 'KAEL', text: 'It is coming apart faster up here.' },
