@@ -9,7 +9,7 @@ try {
   const game = new Game(document.getElementById('view'), ui);
   if (new URLSearchParams(location.search).has('debug')) window.aetherfall = game; // used by the browser tests
   game.boot().catch((e) => game.fail(e));
-  registerServiceWorker((text) => game.hud.toast(text, 5));
+  registerServiceWorker({ ready: () => game.hud.toast('Ready to play offline', 5), update: () => game.updateReady() });
 } catch (e) {
   console.error(e);
   const p = document.createElement('div'); p.className = 'loading';
