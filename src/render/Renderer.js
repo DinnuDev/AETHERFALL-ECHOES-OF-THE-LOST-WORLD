@@ -22,9 +22,11 @@ export function detectQuality(nav = navigator, touch = matchMedia('(pointer: coa
 
 /** Pure controller: takes frame times, returns a resolution scale that holds the target rate. */
 export class AdaptiveResolution {
-  constructor(target = 1 / 55, min = 0.5) { this.target = target; this.min = min; this.scale = 1; this.avg = target; this.t = 0; this.good = 0; }
+  constructor(target = 1 / 55, min = 0.5) { this.target = target; this.min = min; this.scale = 1; this.avg = target; this.t = 0; this.good = 0; this.hitch = 0; }
+  /** Already as small as allowed and still far off the target. */
+  get struggling() { return this.scale <= this.min && this.avg > this.target * 1.5; }
   sample(dt) {
-    if (dt > 0.25) return this.scale; // tab switch or load hitch
+    if (dt > 0.25) { if (++this.hitch < 4) return this.scale; dt = 0.25; } else this.hitch = 0; // one long frame is a tab switch; several in a row is a slow machine
     this.avg += (dt - this.avg) * 0.06; this.t += dt;
     if (this.t < 0.9) return this.scale;
     this.t = 0;
@@ -56,7 +58,10 @@ export class Renderer {
     this.v = new THREE.Vector3();
   }
 
-  setQuality(name) { this.name = name; this.q = QUALITY[name]; this.adapt = new AdaptiveResolution(this.q.target); this.applied = 0; if (this.scene) this.compose(this.scene, this.theme); }
+  /** True when the browser is drawing on the processor because it is not using a graphics card. */
+  get software() { const g = this.gl.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|basic render|llvmpipe|software/i.test(String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER))); }
+
+  setQuality(name) { this.name = name; this.q = QUALITY[name]; this.adapt = new AdaptiveResolution(this.q.target); this.applied = 0; if (this.software) { this.adapt.min = 0.3; this.adapt.scale = 0.5; } if (this.scene) this.compose(this.scene, this.theme); }
 
   compose(scene, theme) {
     this.scene = scene; this.theme = theme; this.composer?.passes.forEach((p) => p.dispose?.()); this.composer?.dispose();
@@ -81,7 +86,7 @@ export class Renderer {
 
   render(dt, real, time) {
     if (this.lost || !this.composer) return;
-    if (this.adaptive !== false) { this.adapt.sample(real); if (Math.abs(this.adapt.scale - this.applied) > 0.01) this.resize(this.w, this.h); }
+    if (this.adaptive !== false) { this.adapt.sample(real); if (this.adapt.struggling && this.q.level > 0) this.onStruggle?.(); if (Math.abs(this.adapt.scale - this.applied) > 0.01) this.resize(this.w, this.h); }
     const f = this.fx, u = this.final.uniforms; f.fade = clamp(f.fade + Math.sign(this.fadeTo - f.fade) * Math.min(Math.abs(this.fadeTo - f.fade), real * this.fadeRate), 0, 1); f.hurt = Math.max(0, f.hurt - dt * 2.4); f.speed = Math.max(0, f.speed - dt * 4);
     u.uTime.value = time % 100; u.uHurt.value = f.hurt * f.hurt; u.uSpeed.value = f.speed; u.uFade.value = f.fade * f.fade * (3 - 2 * f.fade); u.uLow.value = f.low; u.uBright.value = this.bright;
     this.v.copy(this.camera.position).addScaledVector(this.sun, 100).project(this.camera); this.camera.getWorldDirection(this.dir ||= new THREE.Vector3()); const facing = this.dir.dot(this.sun), edge = Math.max(Math.abs(this.v.x), Math.abs(this.v.y)); u.uSun.value.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5, facing > 0 && this.theme.planet ? clamp((1.7 - edge) * 1.6, 0, 1) * 0.36 : 0);
