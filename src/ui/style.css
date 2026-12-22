@@ -1,15 +1,20 @@
-:root { --ink: #0a1b21; --bone: #efe7d6; --dim: #a9b3ad; --aether: #74e4f2; --bronze: #d2a25c; --ember: #ff6b4d; --show: "Forum", "Palatino Linotype", serif; --read: "Jura Variable", "Segoe UI", sans-serif; --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+:root { --ink: #0a1b21; --bone: #efe7d6; --dim: #a9b3ad; --aether: #74e4f2; --bronze: #d2a25c; --ember: #ff6b4d; --show: "Forum", "Palatino Linotype", serif; --read: "Jura Variable", "Segoe UI", sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--bone); font: 500 16px/1.5 var(--read); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
-/* Everything is laid out against this frame. A phone or tablet held upright gets the frame turned a quarter, so the
-   game is always landscape there without asking anyone to do anything. */
-#frame { position: fixed; inset: 0; overflow: hidden; container: frame / size; }
-@media (pointer: coarse) and (orientation: portrait) {
-  #frame { inset: 0 auto auto 0; width: 100vh; height: 100vw; width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
-  :root { --sl: env(safe-area-inset-top, 0px); --st: env(safe-area-inset-right, 0px); --sr: env(safe-area-inset-bottom, 0px); --sb: env(safe-area-inset-left, 0px); }
-}
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+/* #frame is the space the device really leaves: dvh follows browser bars as they come and go. An installed app has no bars, and there
+   vh is the one iPhones get right. Display.js adds .turned on a phone held upright, which turns the frame a quarter so the game is
+   landscape without asking anyone to do anything, and sets --z below 1 when there is less room than the interface needs. */
+#frame { --w: 100vw; --h: 100vh; position: fixed; top: 0; left: 0; width: var(--w); height: var(--h); overflow: hidden; }
+@supports (height: 100dvh) { html:not(.app) #frame { --w: 100dvw; --h: 100dvh; } }
+.turned #frame { width: var(--h); height: var(--w); transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+/* Every fixed element below is placed against #ui, which is always at least 640 x 360 of its own pixels in landscape. */
+#ui { --it: env(safe-area-inset-top, 0px); --ir: env(safe-area-inset-right, 0px); --ib: env(safe-area-inset-bottom, 0px); --il: env(safe-area-inset-left, 0px);
+  --st: calc(var(--it) / var(--z, 1)); --sr: calc(var(--ir) / var(--z, 1)); --sb: calc(var(--ib) / var(--z, 1)); --sl: calc(var(--il) / var(--z, 1));
+  position: absolute; top: 0; left: 0; width: calc(100% / var(--z, 1)); height: calc(100% / var(--z, 1)); transform: scale(var(--z, 1)); transform-origin: 0 0; container: frame / size; pointer-events: none; }
+.turned #ui { --il: env(safe-area-inset-top, 0px); --it: env(safe-area-inset-right, 0px); --ir: env(safe-area-inset-bottom, 0px); --ib: env(safe-area-inset-left, 0px); }
+#ui > :is(.menu, .touch, .loading:not(.off)) { pointer-events: auto; }
 button, select, input { font: inherit; color: inherit; }
 button { touch-action: manipulation; background: none; border: 0; cursor: pointer; padding: 0; }
 h1, h2, h3, p, dl, ol { margin: 0; padding: 0; }
@@ -34,7 +39,7 @@ h1, h2 { font-family: var(--show); font-weight: 400; }
 .menu small { display: block; font-size: 14px; color: var(--dim); font-weight: 500; }
 .menu ol.steps { margin: 4px 0 14px 1.2em; display: grid; gap: 8px; font-size: 17px; } .menu ol.steps li::marker { color: var(--bronze); }
 .notice { max-width: 46ch; border-left: 2px solid var(--bronze); padding-left: 14px; font-size: 15px; }
-.sheet { width: min(980px, 100%); max-height: 100%; overflow: auto; background: rgb(9 28 34 / .94); padding: clamp(20px, 4cqw, 44px); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
+.sheet { width: min(980px, 100%); max-height: 100%; overflow: auto; background: rgb(9 28 34 / .94); --pad: clamp(20px, 4cqw, 44px); padding: var(--pad); clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
 .sheet.small { width: min(560px, 100%); }
 .sheet h2 { font-size: clamp(30px, 5cqw, 44px); line-height: 1.05; margin-bottom: 18px; }
 .sheet h3 { font: 600 17px/1.3 var(--read); color: var(--bronze); margin: 22px 0 6px; }
@@ -55,6 +60,7 @@ input[type=checkbox]:checked { background: #1d5661; } input[type=checkbox]:check
 :is(.sheet, .levels) :is(button, input, select):focus-visible { outline: 2px solid var(--aether); outline-offset: 3px; }
 .sheet nav button:focus-visible { outline: none; }
 .foot { display: flex; justify-content: flex-end; gap: 14px; margin-top: 26px; flex-wrap: wrap; }
+.sheet > .foot { position: sticky; bottom: calc(-1 * var(--pad)); margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 var(--pad); background: linear-gradient(transparent, #0a1e25 12px); }
 .foot button, .plain { min-height: 46px; padding: 8px 20px; border: 1px solid #5b7f86; }
 .foot button.go { background: var(--bone); color: var(--ink); border-color: var(--bone); font-weight: 600; }
 .levels ol { list-style: none; }
@@ -116,6 +122,15 @@ kbd { font: 600 15px/1 var(--read); padding: 7px 10px; background: var(--bone); 
 
 /* tablets: the same reach for the thumb, at a tablet's size */
 @container frame (min-width: 740px) and (min-height: 600px) { .tb { width: 76px; height: 76px; } .tb.attack { width: 104px; height: 104px; --x: 34px; --y: 40px; } .tb.jump { width: 88px; height: 88px; --x: 156px; --y: 30px; } .tb.dash { --x: 140px; --y: 136px; } .tb.fire { --x: 40px; --y: 166px; } .tb.dodge { width: 68px; height: 68px; --x: 262px; --y: 38px; } .tb.interact { --x: 42px; --y: 264px; } .tb.pause { width: 56px; height: 56px; } [data-device=touch] .gauge { width: 116px; height: 116px; } [data-device=touch] .objective { left: calc(146px + var(--sl)); font-size: 18px; } [data-device=touch] :is(.hint, .subtitle p) { font-size: 18px; } }
-@container frame (max-height: 520px) { .title { gap: 10px; padding-block: 10px; } .menu nav button { min-height: 40px; font-size: 18px; padding-block: 4px; } .at-title nav { grid-template-columns: max-content max-content; justify-content: start; column-gap: 34px; } .subtitle { bottom: calc(10px + var(--sb)); } .boss strong { font-size: 18px; } .sheet { padding: 18px 24px; } .sheet h2 { font-size: 28px; margin-bottom: 8px; } .levels li button { min-height: 70px; padding-block: 8px; } }
+/* phones: short and wide */
+@container frame (max-height: 520px) { .title { gap: 10px; padding-block: 10px; } .title h1 { font-size: clamp(52px, 17cqh, 76px); } .menu nav button { min-height: 40px; font-size: 18px; padding-block: 4px; } .at-title nav { grid-template-columns: max-content max-content; justify-content: start; gap: 1px 34px; } .menu.at-title nav button { min-height: 46px; } .notice { font-size: 13px; line-height: 1.4; max-width: 54ch; }
+  .menu.over { padding: max(12px, var(--st)) max(16px, var(--sr)) max(12px, var(--sb)) max(16px, var(--sl)); } .sheet { --pad: 18px; padding-inline: 26px; } .sheet h2 { font-size: 28px; margin-bottom: 6px; } .sheet p { margin-bottom: 6px; } .foot { margin-top: 8px; } .cols { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); column-gap: 32px; } .row { grid-template-columns: 1fr minmax(80px, 120px) 44px; }
+  .levels li button { min-height: 68px; padding-block: 6px; } .paused .sheet { width: min(760px, 100%); display: grid; grid-template-columns: 1fr max-content; column-gap: 32px; } .paused .sheet > :is(h2, p) { grid-column: 1 / -1; } .paused .sheet dl { align-content: start; margin-top: 8px; }
+  .done dl { font-size: 16px; margin: 4px 0 10px; } .subtitle { bottom: calc(10px + var(--sb)); } .boss strong { font-size: 18px; } }
+/* On a touch screen, words keep to the space the buttons leave, and the objective steps aside for a boss or a timer. */
+[data-device=touch] { --reach: 286px; } @container frame (min-width: 740px) and (min-height: 600px) { [data-device=touch] :is(.hint, .subtitle) { --reach: 350px; } }
+[data-device=touch] :is(.hint, .subtitle) { left: calc(24px + var(--sl)); right: calc(var(--reach) + var(--sr)); width: auto; max-width: 560px; margin-inline: auto; transform: none; }
+[data-device=touch] .toast { right: calc(112px + var(--sr)); }
+[data-device=touch] .hud:has(:is(.boss, .timer):not([hidden])) .objective { left: calc(16px + var(--sl)); top: calc(134px + var(--st)); } @container frame (max-height: 520px) { [data-device=touch] .hud:has(:is(.boss, .timer):not([hidden])) .objective { top: calc(110px + var(--st)); } }
 @container frame (orientation: portrait) { .menu.at-title { background: linear-gradient(0deg, rgb(5 18 24 / .85), rgb(5 18 24 / .2) 60%, transparent); } .title { justify-content: flex-end; padding-bottom: calc(40px + var(--sb)); } .title h1 { font-size: clamp(48px, 17cqw, 120px); } .levels li button { grid-template-columns: 52px 1fr; } .levels em { grid-column: 2; } .boss { width: 88cqw; top: calc(118px + var(--st)); } .subtitle, [data-device=touch] .subtitle { width: 88cqw; bottom: 38%; } [data-device=touch] .objective { max-width: calc(100cqw - 206px); } [data-device=touch] .hint { bottom: 52%; max-width: 84cqw; } [data-device=touch] .prompt { bottom: 48%; } .bars::before, .bars::after { height: 12cqh; } }
 @media (prefers-reduced-motion: reduce) { .low .hp, .objective.new, .loading svg { animation: none; } .menu, .menu * { transition: none; } }

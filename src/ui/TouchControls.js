@@ -34,7 +34,7 @@ export class TouchControls {
   }
   looks() {
     const r = this.look; let id = null, x = 0, y = 0; r.addEventListener('pointerdown', (e) => { if (id !== null) return; e.preventDefault(); id = e.pointerId; capture(r, id); ({ x, y } = this.at(e)); });
-    r.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const s = 3.4 / Math.max(420, Math.min(innerWidth, 900)); const q = this.at(e); this.ctl.look.x += (q.x - x) * s; this.ctl.look.y += (q.y - y) * s * 0.8; ({ x, y } = q); });
+    r.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const s = 3.4 / Math.max(420, Math.min(this.el.clientWidth, 900)); const q = this.at(e); this.ctl.look.x += (q.x - x) * s; this.ctl.look.y += (q.y - y) * s * 0.8; ({ x, y } = q); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) r.addEventListener(t, (e) => { if (e.pointerId === id) id = null; });
   }
   update(w) { const on = !!w.prompt; if (on !== this.on) { this.on = on; this.btn.interact.classList.toggle('ready', on); } const d = Math.round((1 - w.player.dashCd / 0.75) * 10) / 10; if (d !== this.d) { this.d = d; this.btn.dash.style.setProperty('--k', d); } }
