@@ -7,8 +7,15 @@ import { Vael } from '../combat/bosses/Vael.js';
 import { Player, emptyIntent } from '../player/Player.js';
 import { makeRng, angleTo, clamp, pointSegment } from '../utils/math.js';
 
-const BOSSES = { orrum: Orrum, karrion: Karrion, vael: Vael };
+import { Neris } from '../combat/bosses/Neris.js';
+import { Iskarn } from '../combat/bosses/Iskarn.js';
+import { Tharn } from '../combat/bosses/Tharn.js';
+
+const BOSSES = { neris: Neris, iskarn: Iskarn, tharn: Tharn, orrum: Orrum, karrion: Karrion, vael: Vael };
 const ATTACKING = new Set(['wind', 'pounce', 'charge', 'fade', 'slash']);
+/** What each challenge setting changes: damage taken, damage dealt to bosses, and how much time bosses give you. */
+export const CHALLENGE = { story: { damageScale: 0.4, might: 1.7, ease: 1.7 }, normal: { damageScale: 0.7, might: 1.25, ease: 1.35 }, hard: { damageScale: 1.15, might: 1, ease: 1 } };
+const HEAL = 14;
 export const DIR = Math.PI / 4;
 
 /**
@@ -17,10 +24,10 @@ export const DIR = Math.PI / 4;
  * so the whole game can be simulated in a unit test.
  */
 export class World {
-  constructor(level, { snapshot = null, upgrades = {}, seed = 7, damageScale = 1 } = {}) {
+  constructor(level, { snapshot = null, upgrades = {}, skills = {}, bank = 0, seed = 7, damageScale = 1 } = {}) {
     this.level = level;
     this.rng = makeRng(seed);
-    this.damageScale = damageScale;
+    Object.assign(this, { damageScale, might: 1, ease: 1, tries: 0, skills: { ...skills }, bank });
     this.time = 0;
     this.events = [];
     this.upgrades = { ...upgrades };
@@ -42,13 +49,19 @@ export class World {
     this.fragments.forEach((f) => { f.taken = this.collected.has(f.id); });
     for (const p of this.puzzles) if (this.done.has(p.id)) this.solve(p, true);
     for (const a of this.arenas) if (this.done.has(a.id)) { a.state = 'clear'; this.apply(a.open, true); }
-    this.player = new Player(this.spawnPoint(), this.upgrades);
+    this.player = new Player(this.spawnPoint(), this.upgrades, this.skills);
     this.coreReady = false; this.complete = false; this.prompt = null; this.falls = 0; this.deaths = 0;
     this.spawnBoss();
     this.objective = level.objective;
     for (const t of level.triggers) if (this.done.has(t.id) && t.objective) this.objective = t.objective;
     for (const p of this.puzzles) if (p.type === 'beam') this.traceBeam(p);
   }
+
+  challenge(name) { Object.assign(this, CHALLENGE[name] || CHALLENGE.normal); }
+  /** Each defeat by a boss makes the next attempt a little kinder, up to five times. */
+  get mercy() { return this.boss?.active ? 1 - 0.08 * Math.min(5, this.tries) : 1; }
+  /** Ranks or relics changed: apply them without losing the health already there. */
+  learn(skills, bank) { const p = this.player, was = p.maxHp, winds = p.winds; this.skills = skills; this.bank = bank; p.applyUpgrades(this.upgrades, skills); p.hp += p.maxHp - was; p.wind += p.winds - winds; }
 
   emit(type, data = {}) { this.events.push({ ...data, foe: data.type, type }); }
   drain() { const e = this.events; this.events = []; return e; }
@@ -224,6 +237,13 @@ export class World {
     }
   }
 
+  /** Green orbs. They wait on the ground until Kael needs them. */
+  dropHealth(x, y, z, n = 1) {
+    if (this.drops.length > 40) return;
+    const g = this.physics.groundAt(x, z, y + 1), floor = g && y - g.y < 6 ? g.y : y - 0.8;
+    for (let i = 0; i < n; i++) { const a = this.rng() * 6.28; this.drops.push({ kind: 'health', x, y, z, vx: Math.cos(a) * 2.6, vy: 5 + this.rng() * 2, vz: Math.sin(a) * 2.6, floor, age: 0, taken: false }); }
+  }
+
   // ---- step --------------------------------------------------------------
   step(dt, intent = emptyIntent()) {
     this.time += dt;
@@ -249,8 +269,8 @@ export class World {
     const p = this.player;
     if (p.dead) return;
     this.falls++;
-    p.hp = p.god ? p.hp : Math.max(0, p.hp - 15 * this.damageScale);
-    if (p.hp <= 0) { p.set('dead'); p.y = this.level.killY + 5; p.vy = 0; p.x = p.safe.x; p.z = p.safe.z; p.y = p.safe.y; this.emit('playerDeath', { x: p.x, y: p.y, z: p.z, fell: true }); return; }
+    p.hp = p.god ? p.hp : Math.max(0, p.hp - 12 * this.damageScale);
+    if (p.hp <= 0 && !p.rally(this)) { p.set('dead'); p.y = this.level.killY + 5; p.vy = 0; p.x = p.safe.x; p.z = p.safe.z; p.y = p.safe.y; this.emit('playerDeath', { x: p.x, y: p.y, z: p.z, fell: true }); return; }
     Object.assign(p, { x: p.safe.x, y: p.safe.y + 0.05, z: p.safe.z, vx: 0, vy: 0, vz: 0, grounded: false, ground: null, invuln: 1.6 });
     p.set('move');
     this.emit('fall', { x: p.x, y: p.y, z: p.z });
@@ -261,10 +281,10 @@ export class World {
     this.deaths++;
     this.combat.clear(); this.enemies = []; this.drops = [];
     for (const a of this.arenas) if (a.state === 'active') { a.state = 'waiting'; a.wave = 0; (a.barriers || []).forEach((id) => { this.solid[id].active = !!a.gate?.includes(id); }); }
-    if (this.boss.alive && this.boss.state !== 'dormant') this.spawnBoss();
+    if (this.boss.alive && this.boss.state !== 'dormant') { if (this.boss.state !== 'intro') this.tries++; this.spawnBoss(); }
     const { x, y, z, yaw } = this.spawnPoint();
     const energyMax = this.player.maxEnergy;
-    this.player = Object.assign(new Player({ x, y, z, yaw }, this.upgrades), { energy: energyMax, invuln: 1.5, god: this.player.god });
+    this.player = Object.assign(new Player({ x, y, z, yaw }, this.upgrades, this.skills), { energy: energyMax, invuln: 1.5, god: this.player.god });
     this.emit('respawn', { x, y, z });
   }
 
@@ -315,7 +335,7 @@ export class World {
     if (p.dead) return;
     const cy = p.y + 0.95;
     const take = (f, value) => {
-      f.taken = true; this.fragmentCount += value; p.energy = Math.min(p.maxEnergy, p.energy + 6); p.heal(2);
+      f.taken = true; this.fragmentCount += value; this.bank += value; p.energy = Math.min(p.maxEnergy, p.energy + 6); p.heal(2);
       this.emit('fragment', { x: f.x, y: f.y, z: f.z, total: this.fragmentCount });
     };
     for (const f of this.fragments) {
@@ -329,13 +349,14 @@ export class World {
       f.age += dt;
       if (f.age < 0.7) { f.vy -= 20 * dt; f.x += f.vx * dt; f.z += f.vz * dt; f.y = Math.max(f.floor + 0.6, f.y + f.vy * dt); continue; }
       const dx = p.x - f.x, dy = cy - f.y, dz = p.z - f.z, d = Math.hypot(dx, dy, dz) || 1;
+      if (f.kind === 'health') { if (p.hp >= p.maxHp) continue; if (d < 1.2) { f.taken = true; const n = Math.round(HEAL * p.mend); p.heal(n); this.emit('heal', { x: f.x, y: f.y, z: f.z, n }); continue; } }
       if (d < 1.2) take(f, 1); else if (d < 9) { const k = Math.min(1, (16 * dt) / d); f.x += dx * k; f.y += dy * k; f.z += dz * k; }
     }
     if (this.drops.length && this.drops.some((f) => f.taken)) this.drops = this.drops.filter((f) => !f.taken);
     for (const u of this.upgradeItems) {
       if (u.taken || Math.hypot(p.x - u.x, cy - u.y - 1, p.z - u.z) > 1.7) continue;
       u.taken = true; this.upgrades[u.kind] = true; this.collected.add(u.id);
-      p.applyUpgrades(this.upgrades); p.hp = p.maxHp; p.energy = p.maxEnergy;
+      p.applyUpgrades(this.upgrades, this.skills); p.hp = p.maxHp; p.energy = p.maxEnergy;
       this.emit('upgrade', { kind: u.kind, x: u.x, y: u.y, z: u.z });
     }
   }
@@ -360,7 +381,7 @@ export class World {
     for (let i = this.checkpoint + 1; i < L.checkpoints.length; i++) {
       const c = L.checkpoints[i];
       if (Math.hypot(p.x - c.x, p.z - c.z) < (c.r || 3.6) && Math.abs(p.y - c.y) < 3) {
-        this.checkpoint = i; p.hp = p.maxHp; p.energy = p.maxEnergy;
+        this.checkpoint = i; p.hp = p.maxHp; p.energy = p.maxEnergy; p.wind = p.winds;
         this.emit('checkpoint', { x: c.x, y: c.y, z: c.z, index: i });
       }
     }

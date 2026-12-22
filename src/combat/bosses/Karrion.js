@@ -25,11 +25,14 @@ export class Karrion extends Boss {
 
   core() { return { x: this.x, y: this.floorY + 2, z: this.z, r: 2.6, ry: 2.2 }; }
 
+  steps() { return [this.vents.some((v) => v.on > 0) ? 1 : 0, 1]; }
+  tip() { return this.vents.some((v) => v.on > 0) ? 'Stand so it charges across the cold vent' : 'Open a coolant valve at the edge'; }
+
   interactables() {
     if (!this.active) return [];
     return this.vents.filter((v) => !v.on && !v.spent).map((v) => ({
       x: v.vx, y: v.y + 1, z: v.vz, range: 3, label: 'Open the coolant valve',
-      use: () => { v.on = 12; this.world.emit('vent', { x: v.x, y: v.y, z: v.z }); this.world.emit('hint', { text: 'The vent is live. Make it charge through the cold.' }); },
+      use: () => { v.on = 12 * this.world.ease; this.world.emit('vent', { x: v.x, y: v.y, z: v.z }); this.world.emit('hint', { text: 'The vent is live. Make it charge through the cold.' }); },
     }));
   }
 

@@ -224,6 +224,66 @@ function vael() {
   return r;
 }
 
+function lobber() {
+  const r = new Rig('lobber');
+  r.bone('body', 'root', [0, 0.62, 0]).bone('lid', 'body', [0, 0.42, -0.3]).bone('maw', 'body', [0, 0.36, 0]);
+  r.add('body', 'shell', loft([{ y: -0.36, rx: 0.28 }, { y: -0.12, rx: 0.6 }, { y: 0.16, rx: 0.68 }, { y: 0.36, rx: 0.5 }, { y: 0.44, rx: 0.52 }], 16, 0.4));
+  r.add('body', 'metal', torus(0.67, 0.05), { p: [0, 0.1, 0], r: [PI / 2, 0, 0] }); r.add('body', 'metal', torus(0.52, 0.06), { p: [0, 0.42, 0], r: [PI / 2, 0, 0] });
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2 + 0.31; r.add('body', 'glow', block(0.07, 0.2, 0.05), { p: [Math.sin(a) * 0.6, -0.08, Math.cos(a) * 0.6], r: [0.3, a, 0] }); }
+  r.add('maw', 'glow', ball(0.36, 2), { s: [1, 0.5, 1] });
+  r.add('lid', 'shell', loft([{ y: 0, rx: 0.54, oz: 0.3 }, { y: 0.14, rx: 0.42, oz: 0.3 }, { y: 0.26, rx: 0.12, oz: 0.3 }], 16, 0.4)); r.add('lid', 'metal', loft([{ y: 0.24, rx: 0.07, oz: 0.3 }, { y: 0.46, rx: 0.02, oz: 0.3 }], 8));
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2 + PI; r.bone(`leg${i}`, 'body', [Math.sin(a) * 0.42, -0.2, Math.cos(a) * 0.42]); r.add(`leg${i}`, 'metal', tube([[0, 0, 0], [Math.sin(a) * 0.3, 0.12, Math.cos(a) * 0.3], [Math.sin(a) * 0.42, -0.4, Math.cos(a) * 0.42]], 0.075, 8, 6)); r.add(`leg${i}`, 'shell', block(0.24, 0.1, 0.24), { p: [Math.sin(a) * 0.43, -0.38, Math.cos(a) * 0.43] }); }
+  return r;
+}
+
+function neris() {
+  const r = new Rig('neris');
+  r.bone('body', 'root', [0, 1.5, 0]).bone('core', 'body', [0, 0.1, 0]).bone('mask', 'body', [0, 0.75, 1.32]).bone('halo', 'body', [0, 1.9, 0]);
+  // A great glass bell with a bronze frame; the light hangs inside it.
+  r.add('body', 'shell', loft([{ y: 0.35, rx: 1.95 }, { y: 0.6, rx: 1.8 }, { y: 1.15, rx: 1.5 }, { y: 1.65, rx: 0.95 }, { y: 1.95, rx: 0.3 }], 24, 0.5));
+  r.add('body', 'metal', torus(1.95, 0.12, PI * 2, 8, 40), { p: [0, 0.34, 0], r: [PI / 2, 0, 0] }); r.add('body', 'metal', torus(1.35, 0.06, PI * 2, 6, 36), { p: [0, 1.35, 0], r: [PI / 2, 0, 0] });
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; r.add('body', 'metal', tube([[Math.sin(a) * 1.95, 0.36, Math.cos(a) * 1.95], [Math.sin(a) * 1.62, 1.1, Math.cos(a) * 1.62], [Math.sin(a) * 0.95, 1.72, Math.cos(a) * 0.95], [0, 2.02, 0]], 0.055, 12, 5)); r.add('body', 'glow', ball(0.1, 1), { p: [Math.sin(a) * 1.98, 0.34, Math.cos(a) * 1.98] }); }
+  r.add('body', 'metal', loft([{ y: 1.95, rx: 0.34 }, { y: 2.15, rx: 0.2 }, { y: 2.6, rx: 0.06 }], 12, 0.4));
+  r.add('core', 'core', ball(0.72, 3)); r.add('core', 'metal', torus(0.95, 0.045)); r.add('core', 'metal', torus(0.95, 0.045), { r: [0, PI / 2, 0] });
+  r.add('mask', 'marble', loft([{ y: -0.5, rx: 0.14, rz: 0.1 }, { y: -0.1, rx: 0.36, rz: 0.17 }, { y: 0.3, rx: 0.4, rz: 0.18 }, { y: 0.62, rx: 0.18, rz: 0.1 }], 18, 0.5)); for (const s of [1, -1]) r.add('mask', 'glow', block(0.17, 0.035, 0.05), { p: [0.16 * s, 0.13, 0.17], r: [0, 0.25 * s, -0.2 * s] }); r.add('mask', 'metal', fin([[0, 0.8], [0.05, 0.3], [0, -0.45], [-0.05, 0.3]], 0.04), { p: [0, 0, 0.19] });
+  r.add('halo', 'metal', torus(1.5, 0.035, PI * 1.6, 6, 48), { r: [PI / 2, 0, 0] }); for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 1.6; r.add('halo', 'glow', fin([[-0.05, 0], [0, 0.34], [0.05, 0], [0, -0.12]], 0.05), { p: [Math.cos(a) * 1.5, 0, Math.sin(a) * 1.5] }); }
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2 + 0.15, R = i % 2 ? 1.6 : 1.05, L = i % 2 ? 1.0 : 1.4; r.bone(`ten${i}`, 'body', [Math.sin(a) * R, 0.35, Math.cos(a) * R]).bone(`tip${i}`, `ten${i}`, [0, -L, 0]); r.add(`ten${i}`, i % 2 ? 'cloth' : 'metal', loft([{ y: 0, rx: 0.1 }, { y: -L * 0.5, rx: 0.07 }, { y: -L, rx: 0.055 }], 8)); r.add(`tip${i}`, 'cloth', loft([{ y: 0, rx: 0.055 }, { y: -0.7, rx: 0.015 }], 8)); r.add(`tip${i}`, 'glow', ball(0.07, 1)); }
+  return r;
+}
+
+function iskarn() {
+  const r = new Rig('iskarn');
+  r.bone('hips', 'root', [0, 1.75, 0]).bone('torso', 'hips', [0, 0.4, 0]).bone('head', 'torso', [0, 2.15, 0.55]).bone('core', 'torso', [0, 1.05, 0.55]);
+  r.add('hips', 'dark', loft([{ y: -0.5, rx: 0.55, rz: 0.5, n: 3 }, { y: 0.35, rx: 0.85, rz: 0.65, n: 3 }], 14, 0.4));
+  r.add('torso', 'dark', loft([{ y: 0, rx: 0.75, rz: 0.6, n: 3 }, { y: 0.9, rx: 1.25, rz: 0.85, n: 3 }, { y: 1.8, rx: 1.45, rz: 0.85, n: 3 }, { y: 2.2, rx: 0.8, rz: 0.55, n: 3 }], 18, 0.36));
+  for (const [x, y, z, h, a] of [[-0.9, 1.7, -0.6, 1.9, 0.5], [0.9, 1.7, -0.6, 1.7, -0.5], [-0.4, 2.0, -0.7, 2.3, 0.2], [0.4, 2.0, -0.7, 2.1, -0.2], [0, 1.6, -0.85, 1.6, 0]]) r.add('torso', 'ice', loft([{ y: 0, rx: 0.3, n: 2 }, { y: h * 0.7, rx: 0.2, n: 2 }, { y: h, rx: 0.01, n: 2 }], 6, 0.2), { p: [x, y, z], r: [-0.55, 0, a] });
+  r.add('core', 'core', ball(0.5, 2));
+  for (const s of [1, -1]) { r.bone(s > 0 ? 'plateL' : 'plateR', 'torso', [0.72 * s, 1.05, 0.72]); r.add(s > 0 ? 'plateL' : 'plateR', 'ice', loft([{ y: -0.75, rx: 0.3, rz: 0.16, ox: -0.3 * s, n: 3 }, { y: 0, rx: 0.52, rz: 0.26, ox: -0.3 * s, n: 3 }, { y: 0.75, rx: 0.34, rz: 0.16, ox: -0.3 * s, n: 3 }], 8, 0.25), { p: [0, 0, 0.22] }); }
+  r.add('head', 'dark', loft([{ y: -0.4, rx: 0.3, rz: 0.3 }, { y: 0.1, rx: 0.48, rz: 0.46, n: 3 }, { y: 0.45, rx: 0.34, rz: 0.36, n: 3 }], 12, 0.4)); r.add('head', 'marble', loft([{ y: -0.55, rx: 0.14, rz: 0.1, oz: 0.38 }, { y: -0.1, rx: 0.36, rz: 0.16, oz: 0.36 }, { y: 0.42, rx: 0.34, rz: 0.14, oz: 0.3 }], 14, 0.5)); for (const s of [1, -1]) { r.add('head', 'glow', block(0.18, 0.05, 0.06), { p: [0.16 * s, 0.05, 0.52], r: [0, 0.2 * s, 0.2 * s] }); for (let i = 0; i < 3; i++) r.add('head', 'ice', loft([{ y: 0, rx: 0.13, n: 2 }, { y: 1.1 - i * 0.25, rx: 0.01, n: 2 }], 6, 0.2), { p: [(0.16 + i * 0.16) * s, 0.38 - i * 0.1, 0], r: [-0.2, 0, (-0.22 - i * 0.32) * s] }); }
+  for (const [k, s] of [['L', 1], ['R', -1]]) {
+    r.bone(`arm${k}`, 'torso', [1.5 * s, 1.7, 0]).bone(`fore${k}`, `arm${k}`, [0.25 * s, -1.05, 0.05]).bone(`leg${k}`, 'hips', [0.55 * s, -0.25, 0]).bone(`shin${k}`, `leg${k}`, [0.05 * s, -0.75, 0.05]);
+    r.add(`arm${k}`, 'dark', loft([{ y: 0.35, rx: 0.4 }, { y: -0.2, rx: 0.42 }, { y: -1.05, rx: 0.3 }], 12, 0.4)); r.add(`arm${k}`, 'marble', loft([{ y: 0.6, rx: 0.3, rz: 0.35 }, { y: 0.25, rx: 0.66, rz: 0.7, n: 3 }, { y: -0.25, rx: 0.6, rz: 0.62, n: 3 }], 14, 0.4)); for (let i = 0; i < 3; i++) r.add(`arm${k}`, 'ice', loft([{ y: 0, rx: 0.18, n: 2 }, { y: 0.95 - i * 0.15, rx: 0.01, n: 2 }], 6, 0.2), { p: [(0.05 + i * 0.22) * s, 0.45 - i * 0.12, -0.1], r: [-0.2, 0, (-0.15 - i * 0.4) * s] });
+    r.add(`fore${k}`, 'dark', loft([{ y: 0.1, rx: 0.3 }, { y: -0.7, rx: 0.42, n: 3 }], 12, 0.4)); r.add(`fore${k}`, 'ice', loft([{ y: -0.35, rx: 0.46, n: 3 }, { y: -0.8, rx: 0.68, n: 3 }, { y: -1.35, rx: 0.6, n: 3 }, { y: -1.5, rx: 0.35, n: 3 }], 8, 0.25)); r.add(`fore${k}`, 'glow', torus(0.45, 0.05), { p: [0, -0.3, 0], r: [PI / 2, 0, 0] });
+    r.add(`leg${k}`, 'dark', loft([{ y: 0.15, rx: 0.42 }, { y: -0.75, rx: 0.32 }], 12, 0.4)); r.add(`shin${k}`, 'marble', loft([{ y: 0.15, rx: 0.34, n: 3 }, { y: -0.4, rx: 0.46, rz: 0.52, n: 3 }, { y: -0.75, rx: 0.52, rz: 0.68, oz: 0.12, n: 3.4 }], 14, 0.4));
+  }
+  return r;
+}
+
+function tharn() {
+  const r = new Rig('tharn');
+  // Five armoured rings, each riding on the one below, with a four-part jaw on top.
+  let up = 'root'; const H = 1.02;
+  for (let i = 0; i < 5; i++) {
+    const n = `seg${i}`, w = 1.75 - i * 0.16; r.bone(n, up, [0, i ? H : 0, 0]); up = n;
+    r.add(n, 'shell', loft([{ y: -0.15, rx: w * 0.86 }, { y: 0.2, rx: w }, { y: 0.75, rx: w * 0.94 }, { y: 1.05, rx: w * 0.72 }], 18, 0.36)); r.add(n, 'glow', torus(w * 0.8, 0.07, PI * 2, 6, 32), { p: [0, 1.02, 0], r: [PI / 2, 0, 0] });
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * PI * 2 + i * 0.39; r.add(n, 'metal', fin([[-0.2, 0], [0, 0.75], [0.2, 0], [0, -0.2]], 0.12), { p: [Math.sin(a) * w * 0.98, 0.45, Math.cos(a) * w * 0.98], r: [0.75, a, 0] }); }
+  }
+  r.bone('throat', 'seg4', [0, H, 0]); r.add('throat', 'cloth', loft([{ y: -0.1, rx: 0.95 }, { y: 0.35, rx: 1.05 }, { y: 0.45, rx: 0.8 }], 18, 0.5)); r.bone('core', 'throat', [0, 0.4, 0]); r.add('core', 'core', ball(0.62, 2));
+  for (let k = 0; k < 14; k++) { const a = (k / 14) * PI * 2; r.add('throat', 'marble', loft([{ y: 0, rx: 0.075 }, { y: 0.4, rx: 0.005 }], 6, 0.3), { p: [Math.sin(a) * 0.9, 0.4, Math.cos(a) * 0.9], r: [-Math.cos(a) * 0.7, 0, Math.sin(a) * 0.7] }); }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * PI * 2 + PI / 4; r.bone(`jaw${i}`, 'throat', [Math.sin(a) * 0.95, 0.25, Math.cos(a) * 0.95]); r.add(`jaw${i}`, 'shell', loft([{ y: -0.1, rx: 0.62, rz: 0.24, n: 3 }, { y: 0.6, rx: 0.55, rz: 0.24, oz: 0.1, n: 3 }, { y: 1.3, rx: 0.3, rz: 0.16, oz: -0.15, n: 3 }, { y: 1.8, rx: 0.04, oz: -0.6, n: 3 }], 12, 0.36), { r: [0, a, 0] }); r.add(`jaw${i}`, 'glow', block(0.07, 0.8, 0.06), { p: [Math.sin(a) * 0.3, 0.6, Math.cos(a) * 0.3], r: [0, a, 0] }); }
+  return r;
+}
+
 const FOE = (glow, shell, metal, power = 3) => ({ shell: M('shell', shell, 0.45, 0.5), metal: M('metal', metal, 0.9, 0.38), glow: M('glow', 0x120a04, 0, 0.4, glow, power) });
 const SETS = [
   [kael, { armor: M('armor', 0xcfc8b8, 0.55, 0.36), slate: M('slate', 0x3d5563, 0.8, 0.36), dark: M('dark', 0x1b2127, 0.55, 0.5), trim: M('trim', 0xb07a3c, 1, 0.3), energy: M('energy', 0x0a2a30, 0, 0.3, 0x35e6ff, 3.2), visor: M('visor', 0x02181d, 0.2, 0.08, 0x1ed4f5, 1.5), blade: M('blade', 0x0b3038, 0, 0.2, 0x5cf0ff, 4.5) }],
@@ -231,6 +291,10 @@ const SETS = [
   [revenant, { ...FOE(0xb58bff, 0xc9c4d6, 0x8c7a55), cloth: M('cloth', 0x2a2338, 0.05, 0.85) }],
   [orrum, { ...FOE(0xffb13d, 0x7d8276, 0x9a7440, 3.4), bark: M('bark', 0x4a3b2e, 0.05, 0.85), moss: M('moss', 0x4f7a3f, 0, 0.95), core: M('core', 0x201004, 0, 0.3, 0xffc65c, 4) }],
   [karrion, { ...FOE(0xff5a14, 0x3d4148, 0x6a5a4c, 4), core: M('core', 0x200804, 0, 0.3, 0xffd08a, 5) }],
+  [lobber, FOE(0xff9a3a, 0x5a4a42, 0x8a6a45, 3.4)],
+  [neris, { ...FOE(0x6ff0e0, 0x5fa3ac, 0xd0a860, 3.4), marble: M('marble', 0xe6ebe6, 0.1, 0.32), cloth: M('cloth', 0x2f7f86, 0.05, 0.6), core: M('core', 0x04201e, 0, 0.3, 0xb8fff2, 5) }],
+  [iskarn, { glow: M('glow', 0x06121a, 0, 0.4, 0x7fd8ff, 4), dark: M('dark', 0x34424e, 0.25, 0.6), marble: M('marble', 0xdfe9ee, 0.1, 0.35), ice: M('ice', 0x9fd6ee, 0.1, 0.14, 0x1c5a7a, 0.5), core: M('core', 0x04182a, 0, 0.3, 0xd8f4ff, 5) }],
+  [tharn, { ...FOE(0xff8a3a, 0x8a5a3c, 0x4a3a34, 3.4), marble: M('marble', 0xefe2c8, 0.05, 0.4), cloth: M('cloth', 0x5a2018, 0.05, 0.6), core: M('core', 0x200a02, 0, 0.3, 0xffd08a, 5) }],
   [vael, { ...FOE(0xcfa8ff, 0xd8d3e4, 0x9a8050, 4), marble: M('marble', 0xe4deee, 0.12, 0.3), gold: M('gold', 0xd0a04e, 1, 0.24), cloth: M('cloth', 0x2b1f45, 0.05, 0.8), core: M('core', 0x180a30, 0, 0.3, 0xe6ccff, 5) }],
 ];
 

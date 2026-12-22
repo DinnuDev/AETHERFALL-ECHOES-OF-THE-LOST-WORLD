@@ -151,7 +151,7 @@ export class LevelView {
 
     for (const c of world.level.checkpoints) {
       const i = world.level.checkpoints.indexOf(c), m = glow(), g = new THREE.Group(); g.position.set(c.x, c.y, c.z); this.root.add(g);
-      this.mesh(tint(boxUV(mergeAll([transform(new THREE.CylinderGeometry(1.5, 1.62, 0.08, 32), 0, 0.02, 0)]))), kit[{ garden: 'tile', machine: 'metal', throne: 'marble' }[world.level.id]], { parent: g, cast: false }); this.mesh(mergeAll([transform(new THREE.TorusGeometry(1.3, 0.03, 4, 48), 0, 0.07, 0, Math.PI / 2), transform(new THREE.TorusGeometry(0.7, 0.02, 4, 40), 0, 0.07, 0, Math.PI / 2), ...[0, 1, 2, 3].map((k) => transform(new THREE.BoxGeometry(0.04, 0.02, 0.5), Math.sin(k * 1.571) * 1.0, 0.07, Math.cos(k * 1.571) * 1.0, 0, k * 1.571))]), m, { parent: g, cast: false });
+      this.mesh(tint(boxUV(mergeAll([transform(new THREE.CylinderGeometry(1.5, 1.62, 0.08, 32), 0, 0.02, 0)]))), kit[this.theme.plate || { garden: 'tile', machine: 'metal', throne: 'marble' }[world.level.id]], { parent: g, cast: false }); this.mesh(mergeAll([transform(new THREE.TorusGeometry(1.3, 0.03, 4, 48), 0, 0.07, 0, Math.PI / 2), transform(new THREE.TorusGeometry(0.7, 0.02, 4, 40), 0, 0.07, 0, Math.PI / 2), ...[0, 1, 2, 3].map((k) => transform(new THREE.BoxGeometry(0.04, 0.02, 0.5), Math.sin(k * 1.571) * 1.0, 0.07, Math.cos(k * 1.571) * 1.0, 0, k * 1.571))]), m, { parent: g, cast: false });
       const bm = fx.updraft(this.theme.mats.glow); bm.uniforms.uLen.value = 5; const col = this.effect(transform(new THREE.CylinderGeometry(1.3, 1.3, 3, 28, 1, true), 0, 1.5, 0), bm, { parent: g }); let k = 0;
       this.tick.push((dt) => { const on = world.checkpoint === i; k = damp(k, on ? 1 : 0, 3, dt); m.emissiveIntensity = 0.7 + k * 3; bm.uniforms.uOn.value = k * 0.22; col.visible = k > 0.02; });
     }
@@ -189,7 +189,8 @@ export class LevelView {
     const { world } = this, max = world.fragments.length + 60; const g = mergeAll([transform(new THREE.OctahedronGeometry(0.17, 0), 0, 0, 0, 0, 0, 0.2, 0.75, 1.6, 0.75), transform(new THREE.OctahedronGeometry(0.075, 0), 0.24, 0.12, 0), transform(new THREE.OctahedronGeometry(0.06, 0), -0.2, -0.14, 0.1)]);
     const mat = this.keep(new THREE.MeshStandardMaterial({ color: 0x0a2a30, emissive: 0x4fe6ff, emissiveIntensity: 3.4, roughness: 0.2 })); mat.customProgramCacheKey = () => `${this.kit.id}|`;
     const im = (this.frags = new THREE.InstancedMesh(g, mat, max)); im.frustumCulled = false; this.keep(g); this.keep(im); this.root.add(im);
-    const colors = { vital: 0x7dffb0, capacitor: 0x5fd4ff, resonance: 0xffc46a };
+    const hm = this.keep(new THREE.MeshStandardMaterial({ color: 0x06200f, emissive: 0x4dff8a, emissiveIntensity: 3, roughness: 0.3 })); hm.customProgramCacheKey = mat.customProgramCacheKey; const hg = this.keep(mergeAll([new THREE.BoxGeometry(0.44, 0.15, 0.15), new THREE.BoxGeometry(0.15, 0.44, 0.15), new THREE.BoxGeometry(0.15, 0.15, 0.44)])); this.orbs = this.keep(new THREE.InstancedMesh(hg, hm, 48)); this.orbs.frustumCulled = false; this.orbs.count = 0; this.root.add(this.orbs);
+    const colors = { lens: 0x9ffbe8, hearth: 0xff9a7a, stride: 0xffd27a, vital: 0x7dffb0, capacitor: 0x5fd4ff, resonance: 0xffc46a };
     for (const u of world.upgradeItems) { const m = this.keep(new THREE.MeshStandardMaterial({ color: 0x101010, emissive: colors[u.kind], emissiveIntensity: 3 })), o = new THREE.Group(); o.position.set(u.x, u.y + 1.2, u.z); this.root.add(o); this.mesh(new THREE.IcosahedronGeometry(0.34, 0), m, { parent: o, cast: false }); const r = this.mesh(new THREE.TorusGeometry(0.62, 0.04, 6, 36), m, { parent: o, cast: false }), r2 = this.mesh(new THREE.TorusGeometry(0.8, 0.025, 6, 36), m, { parent: o, cast: false }); this.tick.push(() => { o.visible = !u.taken; const t = shared.uTime.value; o.rotation.y = t; r.rotation.x = t * 1.4; r2.rotation.x = -t; o.position.y = u.y + 1.2 + Math.sin(t * 1.5) * 0.12; }); }
   }
 
@@ -201,8 +202,9 @@ export class LevelView {
     }
     for (const f of this.tick) f(dt, camera, focus);
     for (const u of world.updrafts) { let v = this.draftViews.get(u); if (!v) { const len = u.y1 - u.y0 + 3, m = fx.updraft(this.theme.mats.glow); m.uniforms.uLen.value = len; const mesh = this.effect(transform(new THREE.CylinderGeometry(u.r, u.r * 0.8, len, 28, 1, true), u.x, u.y0 + len / 2, u.z), m); v = { m, mesh }; this.draftViews.set(u, v); } const q = v.m.uniforms.uOn; q.value = damp(q.value, u.active && world.updrafts.includes(u) ? 1 : 0, 3, dt); v.mesh.visible = q.value > 0.02; }
-    let n = 0; const put = (f, i) => { V.set(f.x, f.y + Math.sin(t * 2.2 + i) * 0.1, f.z); Q.setFromAxisAngle(UP, t * 2 + i); O.position.copy(V); O.quaternion.copy(Q); O.scale.setScalar(1); O.updateMatrix(); this.frags.setMatrixAt(n++, O.matrix); };
-    world.fragments.forEach((f, i) => { if (!f.taken && Math.abs(f.z - focus.z) < 90) put(f, i); }); world.drops.forEach((f, i) => n < this.frags.instanceMatrix.count && put(f, i));
+    let n = 0, h = 0; const orb = (f, i) => { if (h >= 48) return; O.position.set(f.x, f.y + Math.sin(t * 2.6 + i) * 0.08, f.z); O.rotation.set(0, t * 1.8 + i, 0); O.scale.setScalar(1 + 0.1 * Math.sin(t * 5 + i)); O.updateMatrix(); this.orbs.setMatrixAt(h++, O.matrix); }; const put = (f, i) => { V.set(f.x, f.y + Math.sin(t * 2.2 + i) * 0.1, f.z); Q.setFromAxisAngle(UP, t * 2 + i); O.position.copy(V); O.quaternion.copy(Q); O.scale.setScalar(1); O.updateMatrix(); this.frags.setMatrixAt(n++, O.matrix); };
+    world.fragments.forEach((f, i) => { if (!f.taken && Math.abs(f.z - focus.z) < 90) put(f, i); }); world.drops.forEach((f, i) => f.kind === 'health' ? orb(f, i) : n < this.frags.instanceMatrix.count && put(f, i));
+    this.orbs.count = h; this.orbs.visible = h > 0; if (h) this.orbs.instanceMatrix.needsUpdate = true;
     this.frags.count = n; this.frags.instanceMatrix.needsUpdate = true;
   }
 

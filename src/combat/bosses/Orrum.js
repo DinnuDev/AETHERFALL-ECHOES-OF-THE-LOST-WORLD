@@ -23,8 +23,11 @@ export class Orrum extends Boss {
 
   core() {
     if (this.exposed) return { x: this.x + Math.sin(this.yaw) * 3.3, y: this.floorY + 1.5, z: this.z + Math.cos(this.yaw) * 3.3, r: 1.5, ry: 1.7 };
-    return { x: this.x, y: this.floorY + 5.2, z: this.z, r: 3.2, ry: 2.5 };
+    return { x: this.x, y: this.floorY + 5.2, z: this.z, r: 3.2, ry: 4 };
   }
+
+  steps() { return [this.pillars.filter((q) => q.on).length, 3]; }
+  tip() { return this.pillars.every((q) => q.on) ? 'Stand behind a lit pillar and let the beam hit it' : 'Wake the three pillars'; }
 
   interactables() {
     if (!this.active) return [];

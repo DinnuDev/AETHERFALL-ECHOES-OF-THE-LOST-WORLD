@@ -1,7 +1,9 @@
-export const SCHEMA = 2;
-const LEVEL_IDS = ['garden', 'machine', 'throne'], UPGRADES = ['vital', 'capacitor', 'resonance'];
+import { cleanSkills, RELICS } from '../player/Skills.js';
 
-export const freshProgress = () => ({ version: SCHEMA, unlocked: ['garden'], completed: [], upgrades: {}, best: {}, run: null, playTime: 0, savedAt: 0 });
+export const SCHEMA = 2;
+const LEVEL_IDS = ['garden', 'archive', 'machine', 'frost', 'ember', 'throne'], UPGRADES = Object.keys(RELICS);
+
+export const freshProgress = () => ({ version: SCHEMA, unlocked: ['garden'], completed: [], upgrades: {}, skills: {}, bank: 0, best: {}, stars: {}, run: null, playTime: 0, savedAt: 0 });
 export const defaultSettings = () => ({ version: SCHEMA, master: 0.8, music: 0.7, effects: 0.85, sensitivity: 1, invertY: false, quality: 'auto', shake: 1, subtitles: true, difficulty: 'normal', brightness: 1 });
 
 const strings = (a, ok) => Array.isArray(a) && a.every((x) => typeof x === 'string' && (!ok || ok.includes(x)));
@@ -17,7 +19,10 @@ export function migrate(s) {
   if (d.version !== SCHEMA || !strings(d.unlocked, LEVEL_IDS) || !d.unlocked.length || !strings(d.completed, LEVEL_IDS) || !d.upgrades || typeof d.upgrades !== 'object') return null;
   let run = null;
   if (d.run) { const r = d.run; if (!LEVEL_IDS.includes(r.level) || !Number.isInteger(r.checkpoint) || r.checkpoint < 0 || !strings(r.done) || !strings(r.collected)) return null; run = { level: r.level, checkpoint: r.checkpoint, done: r.done, collected: r.collected, fragments: num(r.fragments, 0, 1e6, 0) }; }
-  return { version: SCHEMA, unlocked: d.unlocked, completed: d.completed, upgrades: Object.fromEntries(UPGRADES.filter((u) => d.upgrades[u]).map((u) => [u, true])), best: { ...d.best }, run, playTime: num(d.playTime, 0, 1e9, 0), savedAt: num(d.savedAt, 0, 1e15, 0) };
+  // Saves from before the upgrade screen: everything collected so far can be spent. Levels added since open up behind the ones already finished.
+  const best = Object.fromEntries(LEVEL_IDS.filter((l) => d.best?.[l]).map((l) => [l, num(d.best[l], 0, 1e6, 0)])), earned = Object.values(best).reduce((a, n) => a + n, run?.fragments || 0);
+  const unlocked = LEVEL_IDS.filter((l, i) => d.unlocked.includes(l) || d.completed.includes(l) || d.completed.includes(LEVEL_IDS[i - 1]));
+  return { version: SCHEMA, unlocked, completed: d.completed, upgrades: Object.fromEntries(UPGRADES.filter((u) => d.upgrades[u]).map((u) => [u, true])), skills: cleanSkills(d.skills), bank: d.bank === undefined ? earned : Math.floor(num(d.bank, 0, 1e7, 0)), best, stars: Object.fromEntries(LEVEL_IDS.filter((l) => d.completed.includes(l)).map((l) => [l, num(d.stars?.[l], 1, 3, 1)])), run, playTime: num(d.playTime, 0, 1e9, 0), savedAt: num(d.savedAt, 0, 1e15, 0) };
 }
 export function cleanSettings(s) {
   const d = defaultSettings(); if (!s || typeof s !== 'object') return d; const pick = (k, o) => (o.includes(s[k]) ? s[k] : d[k]);
