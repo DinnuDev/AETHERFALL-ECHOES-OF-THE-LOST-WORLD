@@ -5,6 +5,9 @@ import { emptyIntent } from '../../src/player/Player.js';
 import garden from '../../src/world/levels/level1.js';
 import machine from '../../src/world/levels/level2.js';
 import throne from '../../src/world/levels/level3.js';
+import archive from '../../src/world/levels/archive.js';
+import frost from '../../src/world/levels/frost.js';
+import ember from '../../src/world/levels/ember.js';
 
 /** Waves are jumped, everything else is walked away from. */
 const jumpWave = (w) => w.combat.waves.some((v) => { const d = Math.hypot(w.player.x - v.x, w.player.z - v.z) - v.r; return d > 0 && d < 2.6; });
@@ -81,6 +84,29 @@ export function beatVael(bot) {
   });
 }
 
+export function beatNeris(bot) {
+  const { w } = bot, b = w.boss;
+  bot.until(() => !b.alive, 500, () => {
+    const p = bot.p; if (b.exposed) { bot.punish(); return {}; } const jump = jumpWave(w); if (!b.lit) return { jump };
+    const dx = b.lit.x - p.x, dz = b.lit.z - p.z, d = Math.hypot(dx, dz) || 1; return { mx: d > 2 ? dx / d : 0, mz: d > 2 ? dz / d : 0, sprint: d > 6, jump, attack: d < 2.6 && Math.floor(w.time * 60) % 8 === 0 };
+  });
+}
+export function beatIskarn(bot) {
+  const { w } = bot, b = w.boss;
+  bot.until(() => !b.alive, 500, () => {
+    const p = bot.p; if (b.exposed) { bot.punish(); return {}; } const jump = jumpWave(w), h = b.hearts.filter((q) => q.hp > 0).sort((m, n) => Math.hypot(m.x - p.x, m.z - p.z) - Math.hypot(n.x - p.x, n.z - p.z))[0]; if (!h || b.state === 'phase') return { jump };
+    const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz) || 1; return { mx: d > 1.6 ? dx / d : dx * 0.1, mz: d > 1.6 ? dz / d : dz * 0.1, sprint: d > 6, jump, attack: d < 2.8 && Math.floor(w.time * 60) % 8 === 0 };
+  });
+}
+export function beatTharn(bot) {
+  const { w } = bot, b = w.boss;
+  bot.until(() => !b.alive, 600, () => {
+    const p = bot.p; if (b.exposed) { bot.punish(); return {}; } const jump = jumpWave(w), g = w.combat.telegraphs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1.4);
+    if (g) { let dx = p.x - g.x + 0.01, dz = p.z - g.z; if (Math.hypot(p.x - b.cx, p.z - b.cz) > 9) { dx = p.z - b.cz; dz = b.cx - p.x; } const d = Math.hypot(dx, dz) || 1; return { mx: dx / d, mz: dz / d, sprint: true, dash: g.t < 0.05, jump }; }
+    return { ...(Math.hypot(p.x - b.cx, p.z - b.cz) > 12 ? bot.steer(b.cx, b.cz) : {}), jump };
+  });
+}
+
 describe('every level can be finished with ordinary inputs', () => {
   it('The Forgotten Garden', () => {
     const w = new World(garden()), bot = new Bot(w);
@@ -90,7 +116,7 @@ describe('every level can be finished with ordinary inputs', () => {
     bot.path([0, -76], [0, -90]).arena('garden-hollow', 0, -107);
     bot.path([8, -114], [14.2, -123.2], [21.8, -132.6, 6], [27, -138], [24, -145.5], [23, -152], [21, -160.5]);
     bot.path([20, -164]).use(18, -164.2); bot.use(18, -164.2); // prism one, two eighths
-    bot.path([14, -171]).use(16.4, -176.8); bot.has('garden-prism');
+    bot.path([14, -171]).use(17.2, -177); bot.has('garden-prism');
     bot.path([12, -181], [4.4, -192], [-2.5, -202]).enterBoss();
     beatOrrum(bot); bot.finish(); report('garden', bot);
     expect(w.complete).toBe(true); expect(bot.falls).toBeLessThan(6);
@@ -133,10 +159,42 @@ describe('every level can be finished with ordinary inputs', () => {
   });
 });
 
+describe('the three places between can be finished too', () => {
+  it('The Drowned Archive', () => {
+    const w = new World(archive()), bot = new Bot(w);
+    bot.path([0, -7], [0, -13], [0, -19.5, 1], [4, -26.5, 2.2], [-0.5, -33, 3.2], [0, -39]).arena('archive-stacks', 0, -48);
+    bot.path([0, -58]).board('shelf1', 8).board('shelf2', 9); bot.until(() => w.solid.shelf2.y > 6.4); bot.path([0, -80.5]);
+    for (const [x, z] of [[-2.4, -92.7], [6.5, -87.2], [-6.5, -87.2], [2.4, -92.7]]) bot.use(x, z); bot.has('archive-order');
+    bot.path([8, -97.5], [8, -106], [8, -115.5]).arena('archive-lagoon', 8, -127);
+    bot.path([8, -140]); bot.until(() => bot.p.y > 18, 15, () => bot.steer(8, -146)); bot.go(8, -154, { y: 17.5 }).path([8, -164]).enterBoss();
+    beatNeris(bot); bot.finish(); report('archive', bot); expect(w.complete).toBe(true); expect(bot.falls).toBeLessThan(6);
+  });
+  it('The Frozen Choir', () => {
+    const w = new World(frost()), bot = new Bot(w);
+    bot.path([0, -8], [0, -14], [0, -20], [3.5, -26.5], [-1.5, -33], [1.5, -39.5], [0, -45]).arena('frost-stalls', 0, -56);
+    bot.path([0, -70], [0, -78], [0, -87.5]);
+    const shoot = (x, z) => bot.until(() => w.switches.find((s) => Math.hypot(s.x - x, s.z - z) < 1).on, 8, () => { const p = bot.p, s = w.switches.find((q) => Math.hypot(q.x - x, q.z - z) < 1), dx = x - p.x, dy = s.y + 1.2 - p.y - 1.35, dz = z - p.z, l = Math.hypot(dx, dy, dz); return { aiming: true, aim: { x: dx / l, y: dy / l, z: dz / l }, fire: true }; });
+    shoot(-9.5, -95); shoot(9.5, -95); shoot(0, -106); bot.has('frost-bells');
+    bot.path([6, -100], [5, -108.5], [0, -114.5, 4.2]).board('climb2', 7); bot.until(() => Math.abs(w.solid.climb2.x) < 2, 10); bot.path([0, -129, 6.8], [4.5, -135, 8.2], [2, -140.5]).arena('frost-shrine', 0, -151);
+    bot.path([0, -162.5], [0, -174]).enterBoss();
+    beatIskarn(bot); bot.finish(); report('frost', bot); expect(w.complete).toBe(true); expect(bot.falls).toBeLessThan(6);
+  });
+  it('The Ember Wastes', () => {
+    const w = new World(ember()), bot = new Bot(w);
+    bot.path([0.5, -8], [1, -14], [1, -20.5], [3, -33], [1, -41], [0, -46.5]).use(-6.5, -54.2).use(4, -63.2); bot.has('ember-dial');
+    bot.path([0, -71], [0, -80], [0, -88.5], [0, -106], [0, -111.5]).arena('ember-caravan', 0, -123);
+    bot.path([0, -138.5]); bot.until(() => bot.p.y > 13.8, 15, () => bot.steer(0, -145)); bot.go(0, -153, { y: 13 }).path([0, -157.5], [0, -162.5], [0, -170], [0, -185], [0, -190]).enterBoss();
+    beatTharn(bot); bot.finish(); report('ember', bot); expect(w.complete).toBe(true); expect(bot.falls).toBeLessThan(6);
+  });
+});
+
 describe('the optional upgrades are reachable', () => {
   it.each([
     ['vital', garden, { x: 27, y: 6, z: -138 }, (b) => b.path([32, -141.5], [38.5, -146, 9], [45, -152, 11.6])],
     ['capacitor', machine, { x: 10.5, y: 7.4, z: -134 }, (b) => b.path([21.5, -137, 8.6], [28, -143, 10.8])],
+    ['lens', archive, { x: 21, y: 7, z: -126 }, (b) => b.path([28, -127, 8.6], [34.5, -132, 10.8])],
+    ['hearth', frost, { x: 11, y: 9.2, z: -152 }, (b) => b.path([20.5, -152, 11])],
+    ['stride', ember, { x: 6, y: 13.2, z: -177 }, (b) => b.path([15.5, -177, 15])],
     ['resonance', throne, { x: 0, y: 28, z: -177 }, (b) => b.path([5, -174.5], [13.5, -168, 25])],
   ])('%s', (kind, build, from, route) => {
     const w = new World(build()), bot = new Bot(w);

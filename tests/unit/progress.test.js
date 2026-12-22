@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { SaveManager, migrate, cleanSettings, freshProgress, defaultSettings, SCHEMA } from '../../src/save/SaveManager.js';
+import { buy } from '../../src/player/Skills.js';
 import { completeLevel } from '../../src/world/LevelManager.js';
 import { World } from '../../src/world/World.js';
 import { GameState } from '../../src/game/GameState.js';
@@ -9,6 +10,9 @@ import { AdaptiveResolution, detectQuality } from '../../src/render/Renderer.js'
 import garden from '../../src/world/levels/level1.js';
 import machine from '../../src/world/levels/level2.js';
 import throne from '../../src/world/levels/level3.js';
+import archive from '../../src/world/levels/archive.js';
+import frost from '../../src/world/levels/frost.js';
+import ember from '../../src/world/levels/ember.js';
 import { DT } from './helpers/yard.js';
 
 const sw = (w, id) => w.flip(Object.assign(w.switches.find((s) => s.id === id), { flash: 0 }));
@@ -21,11 +25,18 @@ describe('puzzles', () => {
   it('bells fade if they are too slow', () => { const w = new World(throne()); w.player.god = true; sw(w, 'b1'); for (let i = 0; i < 12 * 60; i++) w.step(DT); expect(w.switches.find((s) => s.id === 'b1').on).toBe(false); ['b1', 'b2', 'b3'].forEach((id) => sw(w, id)); expect(w.done.has('throne-bells')).toBe(true); expect(w.updrafts.find((u) => u.id === 'up2').active).toBe(true); });
 });
 
-describe('scenery', () => { it('nothing grows on or inside a prop', () => { for (const f of [garden, machine, throne]) { const L = f(), solid = L.solids.filter((s) => s.prop); for (const p of L.props) if (['fern', 'mushroom', 'crystal', 'rock', 'tree'].includes(p.type)) for (const s of solid) if (s.x !== p.x || s.z !== p.z) expect(Math.hypot(s.x - p.x, s.z - p.z), p.type).toBeGreaterThan(s.r); } }); });
+describe('scenery', () => { it('nothing grows on or inside a prop', () => { for (const f of [garden, archive, machine, frost, ember, throne]) { const L = f(), solid = L.solids.filter((s) => s.prop); for (const p of L.props) if (['fern', 'mushroom', 'crystal', 'rock', 'tree'].includes(p.type)) for (const s of solid) if (s.x !== p.x || s.z !== p.z) expect(Math.hypot(s.x - p.x, s.z - p.z), p.type).toBeGreaterThan(s.r); } }); });
 
 describe('level progression', () => {
-  it('finishing a level opens the next and clears the run', () => { let p = completeLevel({ ...freshProgress(), run: { level: 'garden' } }, 'garden', 30); expect(p.unlocked).toEqual(['garden', 'machine']); expect(p.run).toBeNull(); p = completeLevel(p, 'garden', 12); expect(p.best.garden).toBe(30); expect(p.completed).toEqual(['garden']); p = completeLevel(completeLevel(p, 'machine'), 'throne'); expect(p.next).toBeNull(); expect(p.completed).toHaveLength(3); });
+  it('finishing a level opens the next and clears the run', () => { let p = completeLevel({ ...freshProgress(), run: { level: 'garden' } }, 'garden', 30); expect(p.unlocked).toEqual(['garden', 'archive']); expect(p.run).toBeNull(); p = completeLevel(p, 'garden', 12); expect(p.best.garden).toBe(30); expect(p.completed).toEqual(['garden']); for (const l of ['archive', 'machine', 'frost', 'ember', 'throne']) p = completeLevel(p, l); expect(p.next).toBeNull(); expect(p.completed).toHaveLength(6); });
   it('screens only change along allowed paths', () => { const s = new GameState(); expect(s.go('playing')).toBe(false); s.go('menu'); s.go('loading'); s.go('playing'); s.go('paused'); expect(s.go('dead')).toBe(false); expect(s.go('playing')).toBe(true); });
+});
+
+describe('upgrades', () => {
+  it('fragments buy ranks, never on credit and never past the last', () => { expect(buy(10, {}, 'vigor')).toBeNull(); let p = { bank: 1000, skills: {} }; for (let i = 0; i < 5; i++) p = buy(p.bank, p.skills, 'vigor'); expect(p.skills.vigor).toBe(5); expect(p.bank).toBe(1000 - 325); expect(buy(p.bank, p.skills, 'vigor')).toBeNull(); });
+  it('ranks change what Kael can do at once, keeping his wounds', () => { const w = new World(garden()); w.player.hp = 60; w.learn({ vigor: 2, edge: 1, swift: 1, guard: 1 }, 5); const p = w.player; expect(p.maxHp).toBe(130); expect(p.hp).toBe(90); expect(p.power).toBeCloseTo(1.12); expect(p.dashEvery).toBeLessThan(0.75); expect(w.bank).toBe(5); p.damage(10, null, w); expect(p.hp).toBeCloseTo(80.7); });
+  it('second wind saves Kael once per checkpoint', () => { const w = new World(garden(), { skills: { wind: 1 } }), p = w.player; p.damage(999, null, w); expect(p.dead).toBe(false); expect(p.hp).toBeCloseTo(40); p.invuln = 0; p.damage(999, null, w); expect(p.dead).toBe(true); w.respawn(); expect(w.player.wind).toBe(1); });
+  it('older saves can spend what they had already collected, and see the new levels', () => { const m = migrate({ version: 2, unlocked: ['garden', 'machine', 'throne'], completed: ['garden', 'machine', 'throne'], upgrades: { vital: true }, best: { garden: 80, machine: 60 }, run: { level: 'throne', checkpoint: 1, done: [], collected: [], fragments: 9 } }); expect(m.bank).toBe(149); expect(m.unlocked).toEqual(['garden', 'archive', 'machine', 'frost', 'throne']); expect(m.skills).toEqual({}); expect(migrate({ ...m, bank: 12, skills: { edge: 99, nope: 3 } })).toMatchObject({ bank: 12, skills: { edge: 5 } }); });
 });
 
 describe('checkpoints', () => {

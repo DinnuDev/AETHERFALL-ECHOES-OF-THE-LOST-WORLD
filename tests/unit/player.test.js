@@ -50,5 +50,5 @@ describe('collision', () => {
   it('slopes keep the feet on the ground', () => { const w = yard((b) => b.box('r', 0, 7, 6, 10, 0, { ramp: 3, h: 1 })); run(w, 1.2, { mz: 1 }); expect(w.player.grounded).toBe(true); expect(w.player.y).toBeGreaterThan(1.5); });
   it('moving platforms carry the player', () => { const w = yard((b) => b.box('m', 0, 0, 6, 6, 2, { motion: { type: 'sin', x: 12, period: 6 } })); Object.assign(w.player, { y: 2, x: 0 }); run(w, 3); expect(w.player.ground.id).toBe('m'); expect(w.player.x).toBeCloseTo(w.solid.m.x, 0); expect(w.player.x).toBeGreaterThan(10); });
   it('a low ceiling stops a jump', () => { const w = yard((b) => b.box('lid', 0, 0, 6, 6, 3.5, { h: 1 })); let top = 0; run(w, 0.6, (t) => { top = Math.max(top, w.player.y); return { jump: t === 0, jumpHeld: true }; }); expect(top).toBeLessThan(0.7); });
-  it('falling returns the player to safe ground, a little hurt', () => { const w = yard(); run(w, 0.5, { mx: 1 }); w.player.x = 60; run(w, 4); expect(w.player.grounded).toBe(true); expect(Math.abs(w.player.x)).toBeLessThan(40); expect(w.player.hp).toBe(85); });
+  it('falling returns the player to safe ground, a little hurt', () => { const w = yard(); run(w, 0.5, { mx: 1 }); w.player.x = 60; run(w, 4); expect(w.player.grounded).toBe(true); expect(Math.abs(w.player.x)).toBeLessThan(40); expect(w.player.hp).toBe(88); });
 });
