@@ -33,7 +33,7 @@ export class Game {
 
   listen() {
     const wake = () => this.audio.unlock(); for (const t of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(t, wake, { passive: true });
-    let rt; const size = () => { clearTimeout(rt); rt = setTimeout(() => this.fit(), 60); }; window.addEventListener('resize', size); window.addEventListener('orientationchange', size); window.visualViewport?.addEventListener('resize', size); new ResizeObserver(() => this.fit()).observe(this.canvas); // whatever caused the change, the picture follows its frame
+    let rt; const size = () => { this.display.measure(); clearTimeout(rt); rt = setTimeout(() => this.fit(), 60); }; window.addEventListener('resize', size); window.addEventListener('orientationchange', size); window.visualViewport?.addEventListener('resize', size); new ResizeObserver(() => this.fit()).observe(this.canvas); // whatever caused the change, the picture follows its frame
     document.addEventListener('visibilitychange', () => { this.audio.suspend(document.hidden); if (document.hidden) this.pause(); });
     window.addEventListener('keydown', (e) => { if (this.cine.locks && !e.repeat) { this.skip(); return; } if (e.code === 'Escape' || e.code === 'KeyP') { if (this.state.is('playing')) this.pause(); } });
     this.ui.addEventListener('pointerdown', () => this.cine.locks && this.skip()); this.canvas.addEventListener('pointerdown', () => this.cine.locks && this.skip());
@@ -44,7 +44,7 @@ export class Game {
   }
 
   /** Match the canvas's real size: on phones the window size can be stale after a turn or in an installed app. */
-  fit() { const { clientWidth: w, clientHeight: h } = this.canvas; if (w === this.renderer.w && h === this.renderer.h) return; this.renderer.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); }
+  fit() { this.display.measure(); const { clientWidth: w, clientHeight: h } = this.canvas; if (w === this.renderer.w && h === this.renderer.h) return; this.renderer.resize(this.canvas.clientWidth || innerWidth, this.canvas.clientHeight || innerHeight); this.renderer.redraw(); }
 
   refreshTitle() { if (this.state.is('menu') && this.menu.kind === 'at-title') this.menu.title(this.menu.notice); }
 
@@ -97,7 +97,7 @@ export class Game {
   }
   pause() { if (!this.state.is('playing') || !this.stage.world || this.stage.world.complete || this.stage.world.player.dead) return; this.state.go('paused'); this.input.unlock(); this.audio.muffle(true); const w = this.stage.world; this.menu.pause({ level: w.level.name, objective: w.objective }); }
   unpause() { if (!this.state.go('playing')) return; this.audio.muffle(false); this.input.lock(); }
-  skip() { if (this.cine.shot && this.cine.shot.t > 0.5) { const b = this.stage.world.boss; this.cine.skip(); if (b.state === 'intro') b.endIntro(); if (this.cine.shot?.hush) this.hud.hush(); } }
+  skip() { if (this.cine.shot && this.cine.shot.t > 0.5) { const b = this.stage.world.boss; this.cine.skip(); this.hud.card.classList.remove('on'); if (b.state === 'intro') b.endIntro(); if (this.cine.shot?.hush) this.hud.hush(); } }
 
   autoQuality() { return this.renderer.software ? 'low' : detectQuality(); }
   applyAll() { this.renderer.onStruggle = () => { if (this.settings.quality === 'auto') this.renderer.setQuality('low'); }; this.renderer.setQuality(this.settings.quality === 'auto' ? this.autoQuality() : this.settings.quality); this.applySetting(); }
