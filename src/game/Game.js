@@ -58,7 +58,7 @@ export class Game {
   async boot() {
     const { progress, settings, status } = await this.save.load(); Object.assign(this.settings, settings); this.progress = progress || freshProgress(); this.applyAll();
     await this.backdrop(); this.fit(); this.state.go('menu'); this.loop.start(); this.reveal();
-    this.menu.title({ damaged: 'Your save could not be read. It was set aside, and a new journey is ready.', 'restored-backup': 'Your latest save could not be read, so your previous journey was restored.', unavailable: 'This browser is not letting the game store data. You can play, but progress will not be kept.' }[status]);
+    this.menu.title({ damaged: 'Your save could not be read. It was set aside, and a new journey is ready.', 'restored-backup': 'Your latest save could not be read, so your previous journey was restored.', unavailable: 'This browser is not letting the game store data. You can play, but progress will not be kept.' }[status] || (this.renderer.software ? 'This browser is not using your graphics card, so the game will run slowly. Turn on graphics (hardware) acceleration in your browser settings, then restart the browser.' : undefined));
   }
   /** Title screen: Kael waits in the place the player last reached. */
   async backdrop() { const id = this.progress.run?.level || 'garden'; if (this.stage.world?.level.id !== id || this.stage.used) await this.stage.load(id, { upgrades: this.progress.upgrades }); this.stage.used = false; this.menuT = 0; const w = this.stage.world; w.player.yaw = w.spawnPoint().yaw + Math.PI + 0.25; this.stage.kael.yaw = null; this.audio.setTheme('menu'); this.audio.muffle(false); }
@@ -93,8 +93,9 @@ export class Game {
   unpause() { if (!this.state.go('playing')) return; this.audio.muffle(false); this.input.lock(); }
   skip() { if (this.cine.shot && this.cine.shot.t > 0.5) { const b = this.stage.world.boss; this.cine.skip(); if (b.state === 'intro') b.endIntro(); if (this.cine.shot?.hush) this.hud.hush(); } }
 
-  applyAll() { this.renderer.setQuality(this.settings.quality === 'auto' ? detectQuality() : this.settings.quality); this.applySetting(); }
-  applySetting(k) { const s = this.settings; this.audio.setVolumes(s); this.hud.subtitles = s.subtitles; this.renderer.bright = s.brightness; if (this.stage.world) this.stage.world.damageScale = DAMAGE[s.difficulty]; if (k === 'quality') this.renderer.setQuality(s.quality === 'auto' ? detectQuality() : s.quality); if (k) this.save.saveSettings(s); }
+  autoQuality() { return this.renderer.software ? 'low' : detectQuality(); }
+  applyAll() { this.renderer.onStruggle = () => { if (this.settings.quality === 'auto') this.renderer.setQuality('low'); }; this.renderer.setQuality(this.settings.quality === 'auto' ? this.autoQuality() : this.settings.quality); this.applySetting(); }
+  applySetting(k) { const s = this.settings; this.audio.setVolumes(s); this.hud.subtitles = s.subtitles; this.renderer.bright = s.brightness; if (this.stage.world) this.stage.world.damageScale = DAMAGE[s.difficulty]; if (k === 'quality') this.renderer.setQuality(s.quality === 'auto' ? this.autoQuality() : s.quality); if (k) this.save.saveSettings(s); }
 
   store() { const w = this.stage.world; this.progress = { ...this.progress, upgrades: { ...w.upgrades }, run: w.complete ? null : w.snapshot(), playTime: this.progress.playTime + (this.levelTime - (this.storedAt || 0)) }; this.storedAt = this.levelTime; return this.save.save(this.progress).catch(() => false); }
 
