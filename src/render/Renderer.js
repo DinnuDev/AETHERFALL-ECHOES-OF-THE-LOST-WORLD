@@ -74,7 +74,7 @@ export class Renderer {
     this.sun = new THREE.Vector3(...theme.sun).normalize(); this.applied = 0; this.resize();
   }
 
-  resize(w = innerWidth, h = innerHeight) {
+  resize(w = this.gl.domElement.clientWidth || innerWidth, h = this.gl.domElement.clientHeight || innerHeight) {
     if (!this.q) return; // the window can change shape before settings have loaded
     this.w = Math.max(1, w); this.h = Math.max(1, h); const pr = Math.min(devicePixelRatio || 1, this.q.pr) * this.q.base * this.adapt.scale; this.applied = this.adapt.scale; this.pr = pr;
     this.gl.setPixelRatio(pr); this.gl.setSize(this.w, this.h, false); this.camera.aspect = this.w / this.h; this.camera.updateProjectionMatrix();
