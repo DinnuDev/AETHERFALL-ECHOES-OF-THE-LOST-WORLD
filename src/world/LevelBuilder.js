@@ -18,7 +18,7 @@ export class LevelBuilder {
 
   ground(x, z, max = Infinity) {
     let y = null;
-    for (const s of this.solids) { if (s.barrier) continue; const t = topAt(s, x, z); if (t !== null && t <= max && (y === null || t > y)) y = t; }
+    for (const s of this.solids) { if (s.barrier || s.prop) continue; const t = topAt(s, x, z); if (t !== null && t <= max && (y === null || t > y)) y = t; }
     if (y === null) throw new Error(`${this.id}: nothing to stand on at ${x}, ${z}`);
     return y;
   }
@@ -54,6 +54,7 @@ export class LevelBuilder {
       const a = this.rng() * Math.PI * 2, r = islandRadius(isl, a) * (r0 + (r1 - r0) * Math.sqrt(this.rng()));
       const x = isl.x + Math.cos(a) * r, z = isl.z + Math.sin(a) * r;
       if (this.keepClear.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + (o.pad || 0))) continue;
+      if (this.solids.some((q) => q.prop && Math.hypot(q.x - x, q.z - z) < q.r + 0.5)) continue; // nothing grows inside a statue
       this.prop(type, x, z, { s: (o.s || 1) * (0.75 + this.rng() * 0.55), yaw: this.rng() * 6.28, ghost: o.ghost });
       if (!o.ghost) this.clear(x, z, o.gap || 2);
       i++;
