@@ -23,13 +23,14 @@ export class Vael extends Boss {
     });
   }
 
+  get floats() { return true; }
   get aimY() { return this.y + 1.3; }
   core() { return { x: this.x, y: this.y + 1.3, z: this.z, r: 1.3, ry: 1.7 }; }
 
   targets() {
     const t = super.targets();
     for (const a of this.anchors) {
-      if (a.on) t.push({ id: a.id, x: a.x, y: a.y, z: a.z, r: 1.0, ry: 1.4, hit: (d, s) => this.cutAnchor(a, s) });
+      if (a.on) t.push({ id: a.id, x: a.x, y: a.y, z: a.z, r: 1.0, ry: 1.4, hit: () => this.cutAnchor(a) });
     }
     return t;
   }
@@ -46,8 +47,10 @@ export class Vael extends Boss {
     super.hurt(dmg, src);
   }
 
-  cutAnchor(a, src) {
-    if (!src?.melee) { this.world.emit('clang', { x: a.x, y: a.y, z: a.z }); return; }
+  steps() { return [this.phase === 2 ? this.anchors.filter((q) => !q.on).length : 3 - (this.phase === 1 ? this.shards : this.guard), 3]; }
+  tip() { return ['Swing at the pale orbs to send them back', 'Cut the three anchors with your blade or bolts', 'Swing as he lunges to break his guard'][this.phase - 1]; }
+
+  cutAnchor(a) {
     a.on = false; a.up.active = false;
     const left = this.anchors.filter((q) => q.on).length;
     this.world.emit('anchorCut', { x: a.x, y: a.y, z: a.z, left });
@@ -84,7 +87,7 @@ export class Vael extends Boss {
       this.x += Math.sin(this.yaw) * v; this.z += Math.cos(this.yaw) * v; this.clampPos();
       if (!this.done_ && dist < 3.6) {
         const facing = Math.abs(angleTo(p.yaw, Math.atan2(this.x - p.x, this.z - p.z))) < 1.7;
-        if (p.attacking && p.t < 0.34 && facing) {
+        if (p.attacking && p.t < 0.34 * w.ease && facing) {
           this.done_ = true; p.invuln = Math.max(p.invuln, 0.5);
           w.emit('clash', { x: (this.x + p.x) / 2, y: p.y + 1.3, z: (this.z + p.z) / 2 });
           this.breakGuard();
@@ -165,7 +168,7 @@ export class Vael extends Boss {
 
   arm() {
     if (this.phase === 1) this.shards = 3;
-    if (this.phase === 2) { this.anchors.forEach((a) => { a.on = true; a.up.active = true; }); this.world.emit('hint', { text: 'Three anchors hold him aloft. Ride the updrafts and cut them with your blade.' }); }
+    if (this.phase === 2) { this.anchors.forEach((a) => { a.on = true; a.up.active = true; }); this.world.emit('hint', { text: 'Three anchors hold him aloft. Ride the updrafts, or shoot them from the ground.' }); }
     if (this.phase === 3) { this.guard = 3; this.world.emit('hint', { text: 'Swing into his lunge as it reaches you. Break his guard.' }); }
   }
   onPhase() { this.arm(); }
