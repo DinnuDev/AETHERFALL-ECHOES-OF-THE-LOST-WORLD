@@ -2,6 +2,8 @@
 
 A third-person 3D action-adventure that runs in the browser. Cross a falling world as Kael, wake its three energy cores, and face the guardians left to watch them.
 
+**Play it: https://aetherfall-gzcr.onrender.com**
+
 ![Title screen](docs/media/title.jpg)
 
 | The Forgotten Garden | The Hollow Machine | The Shattered Throne |
@@ -119,7 +121,8 @@ To set it up by hand instead: **New**, **Static Site**, build command `npm ci &&
 
 ## Known limitations
 
-- **Frame rates have not been measured on real hardware.** The game was built and tested on a machine with no graphics card. The 60, 45 and 30 fps targets are what adaptive resolution aims for, not results.
+- If the browser has graphics (hardware) acceleration turned off, everything is drawn on the processor and the game runs slowly. The title screen says so when that happens.
+- **Frame rates have not been measured on a working graphics card.** The game was built and tested with software rendering. The 60, 45 and 30 fps targets are what adaptive resolution aims for, not results.
 - **Not yet tried on physical phones, or in Firefox or Safari.** Touch and seven phone and tablet shapes were tested in Chromium's emulation. The other browsers are set up in the test suite.
 - Gamepads need the browser's standard mapping. The code has not been tried with a physical controller.
 - Textures are computed at load rather than downloaded, so there are no compressed texture files.
