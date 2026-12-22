@@ -8,6 +8,9 @@ const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 const SCORES = {
   menu: { bpm: 58, root: 50, chords: [[0, 7, 14, 16], [-4, 8, 12, 15], [-2, 5, 14, 17], [-5, 7, 11, 14]], motif: [19, null, null, 16, null, null, 14, null, null, null, 12, null, 14, null, null, null], bright: 900, pluck: 0.8 },
   garden: { bpm: 84, root: 50, chords: [[0, 7, 14, 18], [2, 9, 14, 18], [-5, 7, 11, 14], [-3, 9, 12, 16]], motif: [14, null, 18, null, 21, null, 19, 18, null, null, 14, null, 16, null, null, null], bright: 1300, pluck: 1 },
+  archive: { bpm: 76, root: 48, chords: [[0, 7, 14, 15], [-4, 8, 15, 19], [3, 10, 14, 19], [-2, 5, 14, 17]], motif: [22, null, null, 19, null, 15, null, null, 14, null, null, 15, null, null, 19, null], bright: 1000, pluck: 1 },
+  frost: { bpm: 80, root: 52, chords: [[0, 7, 11, 16], [-3, 9, 12, 16], [-5, 7, 14, 16], [2, 9, 14, 17]], motif: [23, null, null, null, 19, null, 21, null, 16, null, null, 19, null, null, null, null], bright: 1500, pluck: 1.1 },
+  ember: { bpm: 88, root: 50, chords: [[0, 7, 12, 16], [1, 8, 13, 17], [-2, 7, 10, 14], [1, 8, 12, 17]], motif: [12, null, 13, 16, null, null, 17, null, 16, null, 13, null, 12, null, null, 10], bright: 1000, pluck: 0.95 },
   machine: { bpm: 96, root: 45, chords: [[0, 7, 12, 15], [0, 8, 12, 15], [1, 8, 13, 17], [-2, 7, 10, 14]], motif: [12, null, null, 12, null, 13, null, null, 15, null, null, 13, null, null, 12, null], bright: 700, pluck: 0.7, metal: true },
   throne: { bpm: 92, root: 47, chords: [[0, 7, 12, 15], [-4, 8, 12, 15], [3, 10, 15, 19], [-2, 7, 10, 17]], motif: [15, null, 19, null, 22, null, null, 19, 24, null, 22, null, 19, null, 17, null], bright: 1100, pluck: 1 },
 };

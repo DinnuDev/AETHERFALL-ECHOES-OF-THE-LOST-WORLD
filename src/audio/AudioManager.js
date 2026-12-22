@@ -32,10 +32,10 @@ export class AudioManager {
     const c = this.ctx; const layer = (type, f, q, v) => { const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = v; const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.05 + Math.random() * 0.1; lg.gain.value = f * 0.35; l.connect(lg).connect(fl.frequency); l.start(); s.connect(fl).connect(g).connect(this.ambBus); s.start(0, Math.random()); return { fl, g }; };
     this.amb = { wind: layer('bandpass', 420, 0.7, 0), air: layer('highpass', 3800, 0.4, 0), low: layer('lowpass', 95, 1.2, 0) }; const h = c.createOscillator(), h2 = c.createOscillator(); this.hum = c.createGain(); this.hum.gain.value = 0; h.type = 'sawtooth'; h.frequency.value = 49; h2.type = 'square'; h2.frequency.value = 98.6; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 170; h.connect(f); h2.connect(f); f.connect(this.hum).connect(this.ambBus); h.start(); h2.start();
   }
-  setAmbience(n) { const t = this.ctx.currentTime, v = { menu: [0.1, 0.012, 0.12, 0], garden: [0.09, 0.02, 0.1, 0], machine: [0.03, 0.005, 0.5, 0.07], throne: [0.26, 0.014, 0.34, 0] }[n] || [0.1, 0, 0.1, 0]; [this.amb.wind.g, this.amb.air.g, this.amb.low.g, this.hum].forEach((g, i) => g.gain.setTargetAtTime(v[i], t, 1.5)); this.ambName = n; this.nextDetail = 2; }
+  setAmbience(n) { const t = this.ctx.currentTime, v = { menu: [0.1, 0.012, 0.12, 0], garden: [0.09, 0.02, 0.1, 0], archive: [0.08, 0.05, 0.2, 0], frost: [0.24, 0.03, 0.12, 0], ember: [0.2, 0.012, 0.16, 0], machine: [0.03, 0.005, 0.5, 0.07], throne: [0.26, 0.014, 0.34, 0] }[n] || [0.1, 0, 0.1, 0]; [this.amb.wind.g, this.amb.air.g, this.amb.low.g, this.hum].forEach((g, i) => g.gain.setTargetAtTime(v[i], t, 1.5)); this.ambName = n; this.nextDetail = 2; }
   update(dt) {
     if (!this.ctx) return; this.music.update();
-    if ((this.nextDetail -= dt) < 0) { this.nextDetail = 2.5 + Math.random() * 5; const q = 0.05 + Math.random() * 0.05, p = Math.random() * 1.6 - 0.8; if (this.ambName === 'garden' || this.ambName === 'menu') { const b = 82 + [0, 2, 5, 7, 9][Math.floor(Math.random() * 5)]; for (let i = 0; i < 2 + Math.random() * 3; i++) this.tone({ f: mtof(b + (i % 2 ? 4 : 0)), to: mtof(b + 3), d: 0.12, v: q * 0.6, at: i * 0.15, pan: p }); } else if (this.ambName === 'machine') { this.tone({ f: 90 + Math.random() * 120, d: 1.4, v: q * 1.6, type: 'triangle', pan: p, fm: [2.76, 220] }); if (Math.random() < 0.4) this.hiss({ f: 2600, d: 0.9, v: q * 0.8, pan: p }); } else if (Math.random() < 0.6) this.thunder(0.35, p); }
+    if ((this.nextDetail -= dt) < 0) { this.nextDetail = 2.5 + Math.random() * 5; const q = 0.05 + Math.random() * 0.05, p = Math.random() * 1.6 - 0.8; if (this.ambName === 'garden' || this.ambName === 'menu') { const b = 82 + [0, 2, 5, 7, 9][Math.floor(Math.random() * 5)]; for (let i = 0; i < 2 + Math.random() * 3; i++) this.tone({ f: mtof(b + (i % 2 ? 4 : 0)), to: mtof(b + 3), d: 0.12, v: q * 0.6, at: i * 0.15, pan: p }); } else if (this.ambName === 'machine') { this.tone({ f: 90 + Math.random() * 120, d: 1.4, v: q * 1.6, type: 'triangle', pan: p, fm: [2.76, 220] }); if (Math.random() < 0.4) this.hiss({ f: 2600, d: 0.9, v: q * 0.8, pan: p }); } else if (this.ambName !== 'throne') this.bell([76, 79, 83, 88][Math.floor(Math.random() * 4)] - (this.ambName === 'ember' ? 24 : 0), q * 0.5, 2.6, 0, p); else if (Math.random() < 0.6) this.thunder(0.35, p); }
   }
 
   // ---- synth voices ------------------------------------------------------
@@ -51,15 +51,15 @@ export class AudioManager {
   bell(m, v = 0.16, d = 1.2, at = 0, pan = 0) { this.tone({ f: mtof(m), d, v, fm: [3.01, mtof(m) * 1.4], at, pan }); }
   slam(v = 1, pan = 0) { this.tone({ f: 120, to: 32, d: 0.7, v: 0.75 * v, pan }); this.hiss({ f: 900, to: 90, type: 'lowpass', d: 0.55, v: 0.6 * v, pan }); }
 
-  step(theme, speed) { if (!this.ctx) return; const v = 0.045 + speed * 0.006, k = 0.9 + Math.random() * 0.2; if (theme === 'machine') { this.hiss({ f: 1900 * k, d: 0.06, v, q: 3 }); this.tone({ f: 240 * k, to: 120, d: 0.08, v: v * 0.9, type: 'triangle' }); } else if (theme === 'throne') { this.hiss({ f: 1300 * k, d: 0.07, v, q: 1.4 }); this.tone({ f: 150 * k, to: 80, d: 0.07, v }); } else { this.hiss({ f: 700 * k, to: 300, d: 0.11, v: v * 1.3, q: 0.8 }); this.tone({ f: 100 * k, to: 60, d: 0.07, v }); } }
+  step(theme, speed) { if (!this.ctx) return; const v = 0.045 + speed * 0.006, k = 0.9 + Math.random() * 0.2; if (theme === 'machine') { this.hiss({ f: 1900 * k, d: 0.06, v, q: 3 }); this.tone({ f: 240 * k, to: 120, d: 0.08, v: v * 0.9, type: 'triangle' }); } else if (theme === 'throne' || theme === 'archive') { this.hiss({ f: 1300 * k, d: 0.07, v, q: 1.4 }); this.tone({ f: 150 * k, to: 80, d: 0.07, v }); } else { this.hiss({ f: 700 * k, to: 300, d: 0.11, v: v * 1.3, q: 0.8 }); this.tone({ f: 100 * k, to: 60, d: 0.07, v }); } }
   ui(kind = 'move') { if (!this.ctx) return; if (kind === 'move') this.tone({ f: 660, d: 0.07, v: 0.04 }); else if (kind === 'ok') { this.bell(76, 0.08, 0.7); this.bell(83, 0.06, 0.9, 0.06); } else if (kind === 'back') this.bell(69, 0.06, 0.5); }
 
   /** Sound for a simulation event, panned by where it happened relative to the view. */
   on(e, cam, boss) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime, gap = { enemyHit: 0.03, shotPop: 0.05, clang: 0.08, fragment: 0.03, blast: 0.05, crumble: 0.1, blink: 0.05 }[e.type]; if (gap && now - (this.last[e.type] || 0) < gap) return; this.last[e.type] = now;
+    const now = this.ctx.currentTime, gap = { enemyHit: 0.03, shotPop: 0.05, clang: 0.08, bossChip: 0.06, fragment: 0.03, blast: 0.05, crumble: 0.1, blink: 0.05 }[e.type]; if (gap && now - (this.last[e.type] || 0) < gap) return; this.last[e.type] = now;
     let pan = 0, k = 1; if (e.x !== undefined && cam) { const dx = e.x - cam.pos.x, dz = e.z - cam.pos.z, d = Math.hypot(dx, dz) || 1; pan = ((-Math.cos(cam.yaw) * dx + Math.sin(cam.yaw) * dz) / d) * 0.65 * Math.min(1, d / 6); k = Math.min(1, 14 / Math.max(6, d)); }
-    const voice = { orrum: 0.72, karrion: 0.95, vael: 1.7 }[boss?.kind] || 1;
+    const voice = { orrum: 0.72, karrion: 0.95, vael: 1.7, neris: 1.45, iskarn: 0.62, tharn: 0.55 }[boss?.kind] || 1;
     switch (e.type) {
       case 'jump': this.hiss({ f: 500, to: 1500, d: 0.13, v: 0.09 }); this.tone({ f: 210, to: 380, d: 0.12, v: 0.07, type: 'triangle' }); break;
       case 'doubleJump': this.hiss({ f: 900, to: 4200, d: 0.24, v: 0.12 }); this.bell(79, 0.07, 0.5); this.tone({ f: 330, to: 880, d: 0.2, v: 0.07 }); break;
@@ -68,6 +68,12 @@ export class AudioManager {
       case 'dodge': this.hiss({ f: 1100, to: 380, d: 0.24, v: 0.15, q: 0.8 }); break;
       case 'swing': { const h = e.combo === 2; this.hiss({ f: h ? 700 : 1400, to: h ? 3600 : 5200, d: h ? 0.26 : 0.16, v: 0.2, q: 1.6 }); this.tone({ f: h ? 150 : 230 + e.combo * 40, to: h ? 420 : 520, d: h ? 0.26 : 0.17, v: 0.085, type: 'sawtooth', lp: [1800, 900] }); break; }
       case 'enemyHit': case 'bossHit': this.hiss({ f: 2600, to: 500, d: 0.13, v: 0.3 * k, pan }); this.tone({ f: e.heavy ? 160 : 260, to: 60, d: 0.18, v: 0.34 * k, pan, type: 'triangle' }); if (e.type === 'bossHit') this.bell(55 + Math.random() * 3, 0.12, 0.6, 0, pan); break;
+      case 'bossChip': this.tone({ f: 420, to: 160, d: 0.16, v: 0.16 * k, pan, type: 'triangle' }); this.hiss({ f: 3400, to: 900, d: 0.09, v: 0.2 * k, pan }); break;
+      case 'heal': this.bell(72, 0.1, 0.8); this.bell(79, 0.09, 1, 0.07); this.bell(84, 0.07, 1.1, 0.14); break;
+      case 'secondWind': [57, 64, 69, 76, 81].forEach((m, i) => this.bell(m, 0.17, 2.2, i * 0.07)); break;
+      case 'bellLit': this.bell(64, 0.16, 2.4, 0, pan); break;
+      case 'geyser': this.hiss({ f: 900, to: 3600, d: 0.6, v: 0.18 * k, a: 0.05, pan }); break;
+      case 'lob': this.tone({ f: 150, to: 420, d: 0.24, v: 0.2 * k, type: 'triangle', pan }); this.hiss({ f: 500, to: 1800, d: 0.2, v: 0.12 * k, pan }); break;
       case 'clang': this.tone({ f: 640, d: 0.4, v: 0.13 * k, fm: [2.41, 900], pan }); this.hiss({ f: 5200, d: 0.05, v: 0.12 * k, pan }); break;
       case 'shoot': this.tone({ f: 1500, to: 280, d: 0.17, v: 0.13, type: 'square', lp: [5200, 600] }); this.bell(88, 0.04, 0.25); break;
       case 'shotPop': this.hiss({ f: 2100, to: 600, d: 0.1, v: 0.1 * k, pan }); break;
