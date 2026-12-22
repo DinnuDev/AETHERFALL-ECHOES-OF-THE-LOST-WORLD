@@ -21,6 +21,8 @@ describe('puzzles', () => {
   it('bells fade if they are too slow', () => { const w = new World(throne()); w.player.god = true; sw(w, 'b1'); for (let i = 0; i < 12 * 60; i++) w.step(DT); expect(w.switches.find((s) => s.id === 'b1').on).toBe(false); ['b1', 'b2', 'b3'].forEach((id) => sw(w, id)); expect(w.done.has('throne-bells')).toBe(true); expect(w.updrafts.find((u) => u.id === 'up2').active).toBe(true); });
 });
 
+describe('scenery', () => { it('nothing grows on or inside a prop', () => { for (const f of [garden, machine, throne]) { const L = f(), solid = L.solids.filter((s) => s.prop); for (const p of L.props) if (['fern', 'mushroom', 'crystal', 'rock', 'tree'].includes(p.type)) for (const s of solid) if (s.x !== p.x || s.z !== p.z) expect(Math.hypot(s.x - p.x, s.z - p.z), p.type).toBeGreaterThan(s.r); } }); });
+
 describe('level progression', () => {
   it('finishing a level opens the next and clears the run', () => { let p = completeLevel({ ...freshProgress(), run: { level: 'garden' } }, 'garden', 30); expect(p.unlocked).toEqual(['garden', 'machine']); expect(p.run).toBeNull(); p = completeLevel(p, 'garden', 12); expect(p.best.garden).toBe(30); expect(p.completed).toEqual(['garden']); p = completeLevel(completeLevel(p, 'machine'), 'throne'); expect(p.next).toBeNull(); expect(p.completed).toHaveLength(3); });
   it('screens only change along allowed paths', () => { const s = new GameState(); expect(s.go('playing')).toBe(false); s.go('menu'); s.go('loading'); s.go('playing'); s.go('paused'); expect(s.go('dead')).toBe(false); expect(s.go('playing')).toBe(true); });
@@ -51,5 +53,6 @@ describe('frame pacing', () => {
   it('simulates the same amount at 30, 60 and 144 Hz', () => { for (const hz of [30, 60, 144]) expect(Math.abs(sim(hz) - 120)).toBeLessThanOrEqual(1); });
   it('a long stall does not cause a burst of steps', () => { let n = 0; const l = new GameLoop({ step: () => n++, frame: () => {}, now: () => 0, raf: () => {} }); l.advance(0); l.advance(5000); expect(n).toBeLessThanOrEqual(6); });
   it('resolution drops under load, recovers after, and ignores hitches', () => { const a = new AdaptiveResolution(1 / 60); a.sample(2); expect(a.scale).toBe(1); for (let i = 0; i < 400; i++) a.sample(1 / 30); expect(a.scale).toBeLessThan(0.8); const low = a.scale; for (let i = 0; i < 4000; i++) a.sample(1 / 60); expect(a.scale).toBeGreaterThan(low); });
+  it('a very slow machine is noticed too', () => { const a = new AdaptiveResolution(1 / 60); for (let i = 0; i < 60; i++) a.sample(0.5); expect(a.scale).toBe(0.5); expect(a.struggling).toBe(true); });
   it('guesses quality from the device', () => { expect(detectQuality({ hardwareConcurrency: 4, deviceMemory: 2 }, true)).toBe('low'); expect(detectQuality({ hardwareConcurrency: 8, deviceMemory: 6 }, true)).toBe('medium'); expect(detectQuality({ hardwareConcurrency: 16 }, false)).toBe('high'); });
 });
