@@ -7,6 +7,8 @@ export const ENEMY = {
   sentry: { hp: 42, r: 0.7, h: 1.4, speed: 2.8, dmg: 12, sight: 28, hover: 1.6, poise: 1 },
   // Shield in front, reactor behind. Bait the charge, then punish.
   bulwark: { hp: 110, r: 1.15, h: 2.5, speed: 2.5, dmg: 22, sight: 20, poise: 5 },
+  // Squats at a distance and lobs burning shells at where Kael stands.
+  lobber: { hp: 46, r: 0.8, h: 1.4, speed: 2.4, dmg: 14, sight: 26, poise: 2 },
   // Blinks beside its prey and swings wide.
   revenant: { hp: 78, r: 0.7, h: 2.1, speed: 3.6, dmg: 18, sight: 24, poise: 2 },
 };
@@ -52,7 +54,8 @@ export class Enemy {
     this.alive = false;
     this.tele && (this.tele.cancel = true);
     this.world.emit('enemyDeath', { x: this.x, y: this.aimY, z: this.z, type: this.type, enemy: this });
-    this.world.dropFragments(this.x, this.y + 0.8, this.z, this.type === 'bulwark' ? 3 : 2);
+    this.world.dropFragments(this.x, this.y + 0.8, this.z, this.type === 'bulwark' ? 4 : 3);
+    this.world.dropHealth(this.x, this.y + 0.8, this.z, this.type === 'bulwark' ? 2 : 1);
   }
 
   /** Step without walking off the platform. */
@@ -137,6 +140,24 @@ export class Enemy {
         w.combat.spawn({ team: 'enemy', kind: 'orb', owner: this, x: this.x + (dx / l) * 1, y, z: this.z + (dz / l) * 1, vx: (dx / l) * sp, vy: ((p.y + 1 - y) / l) * sp, vz: (dz / l) * sp, dmg: this.dmg, r: 0.32, life: 3.2, homing: 0.5 });
         w.emit('enemyShoot', { x: this.x, y, z: this.z });
         this.set('idle'); this.cd = 1.9 + w.rng() * 1.2; this.strafe *= -1;
+      }
+    }
+  }
+
+  lobber(dt, { p, d, dx, dz, face, sees }) {
+    const w = this.world;
+    this.yaw = dampAngle(this.yaw, face, 4, dt);
+    if (this.state === 'idle') {
+      if (!sees) { this.vx = damp(this.vx, 0, 6, dt); this.vz = damp(this.vz, 0, 6, dt); return; }
+      const k = d < 6 ? -1 : d > 15 ? 1 : 0;
+      this.walk(dx * k + dz * this.strafe * 0.4, dz * k - dx * this.strafe * 0.4, this.spec.speed, dt);
+      if (this.cd <= 0 && w.takeAttackToken(this)) { this.set('wind'); w.emit('windup', { x: this.x, y: this.y, z: this.z, type: this.type }); }
+    } else if (this.state === 'wind') {
+      this.vx = damp(this.vx, 0, 9, dt); this.vz = damp(this.vz, 0, 9, dt);
+      if (this.t > 0.6) {
+        const x = p.x + p.vx * 0.3, z = p.z + p.vz * 0.3, g = w.physics.groundAt(x, z, p.y + 2);
+        if (g) w.combat.telegraph({ shape: 'circle', x, y: g.y, z, r: 2.2, dur: 1.05, fall: true, hot: true, done: () => w.combat.blast(x, g.y, z, 2.2, this.dmg, { hot: true }) });
+        w.emit('lob', { x: this.x, y: this.y + 1.4, z: this.z }); this.set('idle'); this.cd = 2.4 + w.rng() * 1.4; this.strafe *= -1;
       }
     }
   }

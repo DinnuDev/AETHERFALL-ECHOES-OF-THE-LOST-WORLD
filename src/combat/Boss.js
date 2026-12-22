@@ -1,9 +1,11 @@
+/** Share of a blow that gets through a closed shell. */
+const CHIP = 0.2;
 let uid = 0;
 
 /**
  * Shared boss skeleton: phases with health floors, exposed windows, intro and
- * defeat. Damage only lands while the core is exposed, so every phase has to
- * be earned through that boss's own mechanic.
+ * defeat. Its shell turns most of a blow aside, so plain fighting always gets
+ * there in the end; using the boss's own mechanic to open the core is far quicker.
  */
 export class Boss {
   constructor(world, def, spec) {
@@ -24,21 +26,21 @@ export class Boss {
   endIntro() { if (this.state === 'intro') { this.set('idle'); this.world.emit('bossStart', { boss: this }); } }
 
   expose(sec = this.exposeTime) {
-    this.exposed = true; this.exposeLeft = sec; this.set('exposed');
-    this.world.emit('bossExposed', { boss: this });
+    this.exposed = true; this.exposeLeft = sec * this.world.ease; this.set('exposed');
+    this.relief(); this.world.emit('bossExposed', { boss: this });
   }
 
   hurt(dmg, src) {
     const w = this.world;
     if (!this.alive) return;
     const c = this.core();
-    if (!this.exposed) { w.emit('clang', { x: c.x, y: c.y, z: c.z }); return; }
+    const p = w.player, open = this.exposed; dmg *= w.might * (1 + 0.1 * Math.min(5, w.tries)) * (open ? 1 : CHIP * p.breaker);
     this.hp = Math.max(this.floor, this.hp - dmg); this.flash = 0.12;
-    w.emit('bossHit', { x: c.x, y: c.y, z: c.z, dmg, heavy: src?.heavy });
+    w.emit(open ? 'bossHit' : 'bossChip', { x: c.x, y: c.y, z: c.z, dmg, heavy: src?.heavy });
     if (this.hp <= this.floor + 0.01) {
       this.exposed = false;
       if (this.phase >= this.phases) this.defeat();
-      else { this.phase++; this.set('phase'); w.combat.clear(); this.onPhase?.(); w.emit('bossPhase', { boss: this, phase: this.phase }); }
+      else { this.phase++; this.set('phase'); w.combat.clear(); this.onPhase?.(); w.dropHealth(p.x + (this.x - p.x) * 0.3, p.y + 1, p.z + (this.z - p.z) * 0.3, 3); w.emit('bossPhase', { boss: this, phase: this.phase }); }
     }
   }
 
@@ -49,7 +51,7 @@ export class Boss {
   }
 
   step(dt) {
-    this.t += dt; this.flash = Math.max(0, this.flash - dt);
+    this.t += this.state === 'idle' ? dt / this.world.ease : dt; this.flash = Math.max(0, this.flash - dt);
     if (this.state === 'dormant' || this.state === 'intro' || this.state === 'dying') return;
     if (this.state === 'exposed') {
       this.whileExposed?.(dt);
@@ -66,4 +68,9 @@ export class Boss {
     return this.active ? [{ id: this.id, ...c, hit: (d, s) => this.hurt(d, s), boss: this }] : [];
   }
   interactables() { return []; }
+  /** Progress toward opening the core, as [done, needed], and one line on how. */
+  steps() { return [0, 0]; }
+  tip() { return ''; }
+  /** An opening earned while badly hurt also brings a little help. */
+  relief() { const p = this.world.player; if (p.hp < p.maxHp * 0.6) this.world.dropHealth(p.x, p.y + 1, p.z, 1); }
 }
